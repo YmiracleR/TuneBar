@@ -1068,18 +1068,6 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         return reBar != IntPtr.Zero ? reBar : FindWindowEx(taskbar, IntPtr.Zero, "WorkerW", null);
     }
 
-    internal static TaskbarBounds? GetEmbeddingBounds(DisplayMonitor display)
-    {
-        var taskbar = FindTaskbar(display, out _);
-        if (taskbar == IntPtr.Zero) return null;
-        var parent = IsWindows11() ? taskbar : FindTaskbarContainer(taskbar);
-        if (parent == IntPtr.Zero || !GetWindowRect(parent, out var bounds) ||
-            bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top)
-            return null;
-        return new TaskbarBounds(0, 0, (bounds.Right - bounds.Left) / display.PixelsPerDip,
-            (bounds.Bottom - bounds.Top) / display.PixelsPerDip);
-    }
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr FindWindow(string? className, string? windowName);
 

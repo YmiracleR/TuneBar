@@ -102,8 +102,6 @@ internal readonly record struct AppSettingsChangeSet(
             current.TaskbarAvoidanceEnabled != next.TaskbarAvoidanceEnabled ||
             current.XOffset != next.XOffset ||
             current.YOffset != next.YOffset ||
-            current.TaskbarXAnchorPercent != next.TaskbarXAnchorPercent ||
-            current.TaskbarYAnchorPercent != next.TaskbarYAnchorPercent ||
             current.LyricsDisplayMode != next.LyricsDisplayMode ||
             !AreSameStrings(current.SelectedDisplayIds, next.SelectedDisplayIds);
 

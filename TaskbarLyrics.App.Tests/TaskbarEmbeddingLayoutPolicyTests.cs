@@ -8,13 +8,13 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
     [InlineData(25)]
     [InlineData(100)]
     [InlineData(300)]
-    public void WidthLimitsAndAnchorPositionsAreIndependentOfContentScale(double scale)
+    public void WidthLimitsAndAnchorPositionAreIndependentOfContentScale(double scale)
     {
-        var settings = new AppSettings { WindowWidth = 420, LyricsLayoutScalePercent = scale, TaskbarXAnchorPercent = 50 };
+        var settings = new AppSettings { WindowWidth = 420, LyricsLayoutScalePercent = scale };
         var constraints = new TaskbarEmbeddingConstraints(500, 1000);
         var bounds = TaskbarEmbeddingLayoutPolicy.GetInputBounds(settings, constraints, 420);
         Assert.Equal(500, bounds.MaxWindowWidth);
-        Assert.Equal(40, EmbeddedTaskbarPosition.Calculate(settings, new TaskbarBounds(0, 0, 500, 48), 1).Left);
+        Assert.Equal(0, EmbeddedTaskbarPosition.Calculate(settings, new TaskbarBounds(0, 0, 500, 48), 1).Left);
         Assert.True(TaskbarEmbeddingLayoutPolicy.CanFit(settings, constraints));
     }
 
@@ -132,7 +132,7 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
     }
 
     [Fact]
-    public void FittingLayoutPreservesLegacyOffsetsUntilNativeGeometryIsAvailable()
+    public void FittingLayoutKeepsLegacyOffsetsUntouched()
     {
         var settings = new AppSettings
         {

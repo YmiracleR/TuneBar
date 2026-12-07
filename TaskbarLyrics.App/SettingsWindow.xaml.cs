@@ -516,14 +516,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             _settings,
             taskbarConstraints,
             SystemParameters.WorkArea.Width);
-        var (xAnchor, yAnchor) = (_settings.TaskbarXAnchorPercent, _settings.TaskbarYAnchorPercent);
-        if ((!xAnchor.HasValue || !yAnchor.HasValue) && previewDisplay is not null)
-        {
-            var taskbar = EmbeddedTaskbarAnchor.GetEmbeddingBounds(previewDisplay) ??
-                TaskbarPlacementService.GetTaskbarBounds(previewDisplay, previewDpi);
-            var anchor = EmbeddedTaskbarPosition.GetAnchorPercents(_settings, taskbar, previewDpi);
-            (xAnchor, yAnchor) = (anchor.X, anchor.Y);
-        }
 
         var payload = new WebSettingsPayload
         {
@@ -591,8 +583,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             TaskbarAvoidanceEnabled = _settings.TaskbarAvoidanceEnabled,
             LyricsTextAlignment = _settings.LyricsTextAlignment,
             CoverPosition = _settings.CoverPosition,
-            TaskbarXAnchorPercent = xAnchor ?? 0,
-            TaskbarYAnchorPercent = yAnchor ?? 50,
             UseFloatingWindow = false,
             TaskbarEmbeddingAvailable = inputBounds.IsSupported,
             TaskbarMaxWidth = inputBounds.MaxTaskbarWidth,
@@ -915,12 +905,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
                     _settings.CoverPosition = parsedCoverPosition;
                 }
                 break;
-            case "taskbarXAnchorPercent":
-                _settings.TaskbarXAnchorPercent = ReadTaskbarAnchorPercent(element, _settings.TaskbarXAnchorPercent);
-                break;
-            case "taskbarYAnchorPercent":
-                _settings.TaskbarYAnchorPercent = ReadTaskbarAnchorPercent(element, _settings.TaskbarYAnchorPercent);
-                break;
         }
 
         if (IsTaskbarBoundedLayoutSetting(key))
@@ -990,13 +974,8 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             "coverGap" or
             "coverCornerRadius" or
             "lyricsLayoutScalePercent" or
-            "windowWidth" or
-            "taskbarXAnchorPercent" or
-            "taskbarYAnchorPercent";
+            "windowWidth";
     }
-
-    internal static double? ReadTaskbarAnchorPercent(JsonElement element, double? fallback) =>
-        AppSettings.NormalizeTaskbarAnchorPercent(ReadDouble(element, double.NaN)) ?? fallback;
 
     private void ApplySourceOrder(JsonElement? value)
     {
@@ -1271,8 +1250,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         target.CoverPosition = source.CoverPosition;
         target.XOffset = source.XOffset;
         target.YOffset = source.YOffset;
-        target.TaskbarXAnchorPercent = source.TaskbarXAnchorPercent;
-        target.TaskbarYAnchorPercent = source.TaskbarYAnchorPercent;
         target.UseFloatingWindow = false;
         target.LyricsDisplayMode = source.LyricsDisplayMode;
         target.SelectedDisplayIds = source.SelectedDisplayIds.ToList();
@@ -1361,8 +1338,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         public bool TaskbarAvoidanceEnabled { get; set; }
         public LyricsTextAlignment LyricsTextAlignment { get; set; }
         public CoverPosition CoverPosition { get; set; }
-        public double TaskbarXAnchorPercent { get; set; }
-        public double TaskbarYAnchorPercent { get; set; }
         public bool UseFloatingWindow { get; set; }
         public bool TaskbarEmbeddingAvailable { get; set; }
         public double TaskbarMaxWidth { get; set; }

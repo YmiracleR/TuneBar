@@ -2555,8 +2555,6 @@
     }
 
     function syncWindowBounds() {
-      state.taskbarXAnchorPercent = Math.min(100, Math.max(0, Number(state.taskbarXAnchorPercent ?? 0) || 0));
-      state.taskbarYAnchorPercent = Math.min(100, Math.max(0, Number(state.taskbarYAnchorPercent ?? 50) || 0));
       state.windowWidth = Math.min(1400, Math.max(100, Number(state.windowWidth) || 420));
       const embedded = state.useFloatingWindow === false;
       const limitOr = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;

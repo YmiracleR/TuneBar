@@ -124,7 +124,7 @@ describe("display presentation", () => {
     expect(cover.checked).toBe(true);
     expect(document.querySelector('[data-setting="floatingLyricsLayoutScalePercent"]')).toBeNull();
     for (const key of ["taskbarXAnchorPercent", "taskbarYAnchorPercent"]) {
-      expect(document.querySelector(`[data-setting="${key}"]`).closest("details")).toBeNull();
+      expect(document.querySelector(`[data-setting="${key}"]`)).toBeNull();
     }
     dom.window.close();
   });
