@@ -12,8 +12,6 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
     {
         var settings = new AppSettings { WindowWidth = 420, LyricsLayoutScalePercent = scale };
         var constraints = new TaskbarEmbeddingConstraints(500, 1000);
-        var bounds = TaskbarEmbeddingLayoutPolicy.GetInputBounds(settings, constraints, 420);
-        Assert.Equal(500, bounds.MaxWindowWidth);
         Assert.Equal(0, EmbeddedTaskbarPosition.Calculate(settings, new TaskbarBounds(0, 0, 500, 48), 1).Left);
         Assert.True(TaskbarEmbeddingLayoutPolicy.CanFit(settings, constraints));
     }
@@ -23,7 +21,7 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
     {
         var settings = new AppSettings { WindowWidth = 1400, FloatingWindowWidth = 800, LyricsLayoutScalePercent = 200 };
         TaskbarEmbeddingLayoutPolicy.ClampToConstraints(settings, new TaskbarEmbeddingConstraints(500, 1000));
-        Assert.Equal(500, settings.WindowWidth);
+        Assert.Equal(1000, settings.WindowWidth);
         Assert.Equal(800, settings.FloatingWindowWidth);
         Assert.Equal(200, settings.LyricsLayoutScalePercent);
     }
@@ -31,10 +29,11 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
     [Fact]
     public void SafeLayoutForNarrowTaskbarDoesNotUseZoomToReduceWidth()
     {
-        var settings = new AppSettings { WindowWidth = 1400 };
+        var settings = new AppSettings { WindowWidth = 1000 };
         var result = TaskbarEmbeddingLayoutPolicy.NormalizeForEmbedding(settings, new TaskbarEmbeddingConstraints(180, 48));
         Assert.True(result.CanEmbed);
-        Assert.Equal(180, settings.WindowWidth);
+        Assert.Equal(1000, settings.WindowWidth);
+        Assert.Equal(180, EmbeddedTaskbarPosition.Calculate(settings, new TaskbarBounds(0, 0, 180, 48), 1).Width);
         Assert.InRange(settings.LyricsLayoutScalePercent, 100, 110);
     }
 
@@ -45,7 +44,6 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
         {
             FontSize = AppSettings.ExtendedFontSizeMax,
             CoverSize = AppSettings.ExtendedCoverSizeMax,
-            CoverGap = AppSettings.CoverGapMax,
             CoverCornerRadius = AppSettings.ExtendedCoverSizeMax / 2,
             LyricsLayoutScalePercent = AppSettings.MaximumLyricsLayoutScalePercent,
             WindowWidth = AppSettings.MaximumWindowWidth,
@@ -62,7 +60,6 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
         Assert.NotEmpty(result.Message);
         Assert.Equal(AppSettings.DefaultFontSize, settings.FontSize);
         Assert.Equal(AppSettings.DefaultCoverSize, settings.CoverSize);
-        Assert.Equal(AppSettings.DefaultCoverGap, settings.CoverGap);
         Assert.Equal(AppSettings.DefaultCoverCornerRadius, settings.CoverCornerRadius);
         Assert.Equal(AppSettings.MaximumWindowOffset, settings.XOffset);
         Assert.Equal(AppSettings.MaximumWindowOffset, settings.YOffset);
@@ -87,7 +84,7 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
 
         var result = TaskbarEmbeddingLayoutPolicy.NormalizeForEmbedding(
             settings,
-            new TaskbarEmbeddingConstraints(AppSettings.MinimumWindowWidth - 1, 48));
+            new TaskbarEmbeddingConstraints(TaskbarEmbeddingLayoutPolicy.MinimumSupportedTaskbarWidth - 1, 48));
 
         Assert.False(result.CanEmbed);
         Assert.False(result.Changed);
@@ -103,7 +100,7 @@ public sealed class TaskbarEmbeddingLayoutPolicyTests
 
         var changed = App.NormalizeStartupWindowPresentation(
             settings,
-            new TaskbarEmbeddingConstraints(AppSettings.MinimumWindowWidth - 1, 48),
+            new TaskbarEmbeddingConstraints(TaskbarEmbeddingLayoutPolicy.MinimumSupportedTaskbarWidth - 1, 48),
             out var message);
 
         Assert.True(changed);

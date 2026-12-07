@@ -31,7 +31,6 @@ public sealed class SettingsLayoutPreviewPayloadTests
                 Assert.Equal(floatingScale, preview["floatingLyricsLayoutScalePercent"]);
                 Assert.Equal(expected.FontSize, preview["effectiveFontSize"]);
                 Assert.Equal(expected.CoverSize, preview["effectiveCoverSize"]);
-                Assert.Equal(expected.CoverGap, preview["effectiveCoverGap"]);
                 Assert.Equal(expected.CoverCornerRadius, preview["effectiveCoverCornerRadius"]);
             }
         }
@@ -39,17 +38,14 @@ public sealed class SettingsLayoutPreviewPayloadTests
         Assert.Equal(expected, SettingsWindow.CreateEmbeddedLayoutPreviewMetrics(settings, dpi));
     }
 
-    [Theory]
-    [InlineData(false, 300)]
-    [InlineData(true, 600)]
-    public void WidthPreviewUsesTheCurrentPresentationsSavedWidth(bool floating, double expected)
+    [Fact]
+    public void WidthPreviewFitsTheDisplayWithoutChangingTheSavedTaskbarLength()
     {
-        var settings = new AppSettings { UseFloatingWindow = floating, WindowWidth = 300, FloatingWindowWidth = 600 };
+        var settings = new AppSettings { WindowWidth = 800 };
         var payload = SettingsWindow.CreateLyricsLayoutPreviewPayload(settings, LyricsLayoutMetrics.Create(settings),
             new TaskbarEmbeddingConstraints(500, 48), fallbackWidth: 1920, includeInputBounds: true);
-        Assert.Equal(expected, Assert.IsType<double>(payload["effectiveWindowWidth"]));
-        Assert.Equal(600d, payload["floatingWindowWidth"]);
-        Assert.Equal(expected, settings.GetWindowWidth());
+        Assert.Equal(500, Assert.IsType<double>(payload["effectiveWindowWidth"]));
+        Assert.Equal(800, settings.WindowWidth);
     }
 
     [Fact]

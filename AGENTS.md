@@ -88,7 +88,7 @@ node --check TaskbarLyrics.App/Web/Settings/settings.js
 2. 临时目录下无任何 `*error*.log` 错误输出；
 3. 常驻私有内存 `< 40 MB`，且新增 `msedgewebview2` 进程数为 `0`。
 
-> **注意**：若用户桌面正在运行 `BarTune.exe`，直接构建会因文件占用失败；可先用 `-o <临时目录>` 验证编译，或提醒用户退出运行中的实例后再覆盖输出。
+> 为用户打包可直接测试的可执行文件时，使用 `scripts/publish-release.ps1 -Version <版本号> -StartApp`。脚本会退出当前 Windows 会话中运行的 BarTune，打包成功后启动生成的便携版。
 
 ---
 

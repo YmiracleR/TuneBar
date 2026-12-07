@@ -94,7 +94,6 @@ public sealed class LyricsLayoutMetricsTests
         {
             FontSize = 14,
             CoverSize = 34,
-            CoverGap = 8,
             CoverCornerRadius = 6,
             LyricsLayoutScalePercent = 125
         };
@@ -136,7 +135,6 @@ public sealed class LyricsLayoutMetricsTests
         var settings = new AppSettings
         {
             CoverSize = 34,
-            CoverGap = 8,
             CoverCornerRadius = 6,
             LyricsLayoutScalePercent = 125
         };
@@ -173,7 +171,6 @@ public sealed class LyricsLayoutMetricsTests
             ShowCover = false,
             FontSize = 14,
             CoverSize = 34,
-            CoverGap = 8,
             LyricsLayoutScalePercent = 125
         };
 
@@ -183,7 +180,6 @@ public sealed class LyricsLayoutMetricsTests
         Assert.Equal(43, metrics.CoverSize);
         Assert.Equal(10, metrics.CoverGap);
         Assert.Equal(34, settings.CoverSize);
-        Assert.Equal(8, settings.CoverGap);
     }
 
     [Fact]

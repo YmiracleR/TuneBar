@@ -4,8 +4,7 @@ namespace TaskbarLyrics.App;
 
 internal enum LyricsRegionVisibilityPhase { Visible, Hidden, Preparing, Entering, Exiting }
 
-// Coordinates native visibility with a separately animated WebView surface.
-// All calls and completion messages belong to the lyrics window's dispatcher.
+// Coordinates the native surface with its animation on the lyrics dispatcher.
 internal sealed class LyricsRegionVisibilityController : IDisposable
 {
     private readonly Action<int, LyricsRegionVisibilityPhase> _send;
@@ -16,6 +15,7 @@ internal sealed class LyricsRegionVisibilityController : IDisposable
     private bool _surfaceVisible = true;
     private bool _disposed;
     private int _generation;
+    private TaskCompletionSource? _hideCompletion;
 
     public LyricsRegionVisibilityPhase Phase { get; private set; } = LyricsRegionVisibilityPhase.Visible;
     public bool IsInteractive => Phase == LyricsRegionVisibilityPhase.Visible;
@@ -40,11 +40,13 @@ internal sealed class LyricsRegionVisibilityController : IDisposable
         _targetVisible = visible;
         ++_generation;
         _fallback.Stop();
+        if (visible) FinishHideRequest();
         if (!_documentReady || (!visible && !_surfaceVisible))
         {
             Phase = visible ? LyricsRegionVisibilityPhase.Preparing : LyricsRegionVisibilityPhase.Hidden;
             SetSurface(false, false);
             if (_documentReady) _send(_generation, Phase);
+            if (!visible) FinishHideRequest();
             return;
         }
 
@@ -52,6 +54,14 @@ internal sealed class LyricsRegionVisibilityController : IDisposable
         SetSurface(_surfaceVisible, false);
         if (!visible) _fallback.Start();
         _send(_generation, Phase);
+    }
+
+    public Task HideAsync()
+    {
+        SetVisible(false);
+        return _disposed || Phase == LyricsRegionVisibilityPhase.Hidden
+            ? Task.CompletedTask
+            : (_hideCompletion ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     }
 
     public void OnDocumentReady()
@@ -83,6 +93,13 @@ internal sealed class LyricsRegionVisibilityController : IDisposable
         _fallback.Stop();
         Phase = visible ? LyricsRegionVisibilityPhase.Visible : LyricsRegionVisibilityPhase.Hidden;
         SetSurface(visible, visible);
+        if (!visible) FinishHideRequest();
+    }
+
+    private void FinishHideRequest()
+    {
+        _hideCompletion?.TrySetResult();
+        _hideCompletion = null;
     }
 
     private void SetSurface(bool visible, bool interactive)
@@ -96,7 +113,7 @@ internal sealed class LyricsRegionVisibilityController : IDisposable
     {
         if (_disposed || Phase is not (LyricsRegionVisibilityPhase.Entering or LyricsRegionVisibilityPhase.Exiting)) return;
         Complete(_generation, _targetVisible);
-        // Recover the page as well if its completion event was lost.
+        // Recover the animated surface if its completion event was lost.
         _send(_generation, Phase);
     }
 
@@ -106,5 +123,6 @@ internal sealed class LyricsRegionVisibilityController : IDisposable
         ++_generation;
         _fallback.Stop();
         _fallback.Tick -= OnFallback;
+        FinishHideRequest();
     }
 }

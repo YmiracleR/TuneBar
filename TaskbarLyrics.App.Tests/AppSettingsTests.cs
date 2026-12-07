@@ -14,13 +14,11 @@ public sealed class AppSettingsTests
             LyricsLayoutScalePercent = 125,
             FontSize = 20,
             CoverSize = 60,
-            CoverGap = 16,
             CoverCornerRadius = 20
         };
         settings.ResetLyricsLayoutBase();
         Assert.Equal(AppSettings.DefaultFontSize, settings.FontSize);
         Assert.Equal(AppSettings.DefaultCoverSize, settings.CoverSize);
-        Assert.Equal(AppSettings.DefaultCoverGap, settings.CoverGap);
         Assert.Equal(AppSettings.DefaultCoverCornerRadius, settings.CoverCornerRadius);
         Assert.Equal(700, settings.WindowWidth);
         Assert.Equal(800, settings.FloatingWindowWidth);
@@ -145,9 +143,9 @@ public sealed class AppSettingsTests
 
     [Theory]
     [InlineData(420, 1920, 420)]
-    [InlineData(100, 1920, 100)]
+    [InlineData(100, 1920, 400)]
     [InlineData(1400, 1000, 1000)]
-    [InlineData(5000, 1920, 1400)]
+    [InlineData(5000, 1920, 1000)]
     [InlineData(420, 50, 50)]
     [InlineData(420, 0, 420)]
     [InlineData(double.NaN, 1920, AppSettings.DefaultWindowWidth)]
@@ -189,9 +187,12 @@ public sealed class AppSettingsTests
     }
 
     [Theory]
-    [InlineData(100, 100)]
-    [InlineData(99, 100)]
-    public void NormalizeWindowLayoutAllowsOneHundredPixelWidth(double input, double expected)
+    [InlineData(399, 400)]
+    [InlineData(400, 400)]
+    [InlineData(800, 800)]
+    [InlineData(1000, 1000)]
+    [InlineData(1001, 1000)]
+    public void NormalizeWindowLayoutClampsTheSavedTaskbarLength(double input, double expected)
     {
         var settings = new AppSettings { WindowWidth = input };
 

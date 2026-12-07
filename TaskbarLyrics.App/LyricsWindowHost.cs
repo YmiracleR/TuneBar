@@ -69,10 +69,10 @@ internal sealed class LyricsWindowHost : IDisposable
         }
 
         ApplySettingsOnWindowThread(_currentSettings);
-        _window.Show();
+        _window.ShowFromHost();
         foreach (var mirrorWindow in _mirrorWindows.Values)
         {
-            mirrorWindow.Show();
+            mirrorWindow.ShowFromHost();
         }
         _window.ReplayPresentationState();
         _isVisible = true;
@@ -81,19 +81,15 @@ internal sealed class LyricsWindowHost : IDisposable
     public void Hide() => InvokeAsync(() =>
     {
         _isVisible = false;
-        if (_window is null)
-        {
-            return;
-        }
-
-        _window.CloseControlPanel();
-        _window.Hide();
-        foreach (var mirrorWindow in _mirrorWindows.Values)
-        {
-            mirrorWindow.Hide();
-        }
-        _isVisible = false;
+        TaskObserver.Observe(HidePresentedWindowsAsync(), "lyrics window hide");
     });
+
+    private Task HidePresentedWindowsAsync()
+    {
+        var windows = _mirrorWindows.Values.ToArray();
+        var primary = _window?.HideFromHostAsync() ?? Task.CompletedTask;
+        return Task.WhenAll(windows.Select(window => window.HideFromHostAsync()).Append(primary));
+    }
 
     public void ApplySettings(AppSettings settings)
     {
@@ -164,17 +160,18 @@ internal sealed class LyricsWindowHost : IDisposable
         }
 
         if (_dispatcher is { HasShutdownStarted: false, HasShutdownFinished: false } dispatcher)
-            TaskObserver.Observe(dispatcher.InvokeAsync(CloseOnWindowThread).Task, "lyrics window close");
+            TaskObserver.Observe(dispatcher.InvokeAsync(CloseOnWindowThreadAsync).Task.Unwrap(), "lyrics window close");
         return _stopped.Task;
     }
 
-    private void CloseOnWindowThread()
+    private async Task CloseOnWindowThreadAsync()
     {
         try
         {
             _displayObserver?.Dispose();
             _displayObserver = null;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            await HidePresentedWindowsAsync();
             CloseMirrorWindows();
             _window?.CloseFromHost();
         }
@@ -218,7 +215,7 @@ internal sealed class LyricsWindowHost : IDisposable
             _ready.TrySetException(exception);
             if (_dispatcher is { HasShutdownStarted: false, HasShutdownFinished: false })
             {
-                CloseOnWindowThread();
+                TaskObserver.Observe(CloseOnWindowThreadAsync(), "lyrics window startup cleanup");
                 Dispatcher.Run();
             }
         }
@@ -238,6 +235,7 @@ internal sealed class LyricsWindowHost : IDisposable
         window.StyleRefreshRequested += OnStyleRefreshRequested;
         window.NativeLyricsUpdated += OnNativeLyricsUpdated;
         window.NativeCoverUpdated += OnNativeCoverUpdated;
+        window.ShellWindowChanged += OnShellWindowChanged;
         window.LyricsContentVisibilityChanged += OnLyricsContentVisibilityChanged;
         window.RecreateWindowRequested += OnLyricsWindowRecreateRequested;
         window.IsVisibleChanged += OnLyricsWindowIsVisibleChanged;
@@ -251,10 +249,19 @@ internal sealed class LyricsWindowHost : IDisposable
         window.StyleRefreshRequested -= OnStyleRefreshRequested;
         window.NativeLyricsUpdated -= OnNativeLyricsUpdated;
         window.NativeCoverUpdated -= OnNativeCoverUpdated;
+        window.ShellWindowChanged -= OnShellWindowChanged;
         window.LyricsContentVisibilityChanged -= OnLyricsContentVisibilityChanged;
         window.RecreateWindowRequested -= OnLyricsWindowRecreateRequested;
         window.IsVisibleChanged -= OnLyricsWindowIsVisibleChanged;
         window.Closed -= OnLyricsWindowClosed;
+    }
+
+    private void OnShellWindowChanged(bool destroyed, double now)
+    {
+        foreach (var mirror in _mirrorWindows.Values)
+        {
+            mirror.NotifyShellWindowChanged(destroyed, now);
+        }
     }
 
     private void OnLyricsWindowIsVisibleChanged(object? sender, DependencyPropertyChangedEventArgs e)
@@ -306,7 +313,7 @@ internal sealed class LyricsWindowHost : IDisposable
             if (_disposed) return;
             _window = CreateAndWireLyricsWindow();
             ApplySettingsOnWindowThread(_currentSettings);
-            if (_isVisible) _window.Show();
+            if (_isVisible) _window.ShowFromHost();
             _window.RecordDisplayDiagnostics("RecreateCompleted", capture: true);
         }
         finally { _recreatingWindow = false; }
@@ -388,7 +395,7 @@ internal sealed class LyricsWindowHost : IDisposable
             mirrorWindow.SetContentVisibility(_isLyricsContentVisible);
             if (_isVisible)
             {
-                mirrorWindow.Show();
+                mirrorWindow.ShowFromHost();
             }
         }
     }

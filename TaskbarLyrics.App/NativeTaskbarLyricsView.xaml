@@ -25,8 +25,7 @@
         <Grid x:Name="ShellGrid"
               Background="#01000000"
               MouseEnter="OnShellMouseEnter"
-              MouseLeave="OnShellMouseLeave"
-              MouseLeftButtonUp="OnLyricsAreaMouseLeftButtonUp">
+              MouseLeave="OnShellMouseLeave">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LeftSlotColumn" Width="34" />
                 <ColumnDefinition x:Name="LeftGapColumn" Width="8" />
@@ -107,7 +106,8 @@
             <Grid x:Name="LyricsArea"
                   Grid.Column="2"
                   Background="Transparent"
-                  MouseEnter="OnLyricsAreaMouseEnter">
+                  MouseEnter="OnLyricsAreaMouseEnter"
+                  MouseLeftButtonUp="OnLyricsAreaMouseLeftButtonUp">
                 <Grid x:Name="ContentPane"
                       ClipToBounds="True"
                       VerticalAlignment="Center">

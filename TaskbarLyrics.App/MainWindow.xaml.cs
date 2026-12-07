@@ -70,11 +70,13 @@ public partial class MainWindow : Window, IDisposable
     private int _isDisposed;
     private bool _windowRecreationRequested;
     private bool _isClosingFromHost;
+    private bool _presentationVisible = true;
     private DisplayMonitor? _displayMonitor;
 
     internal event Action? StyleRefreshRequested;
     internal event Action<NativeLyricsFramePayload>? NativeLyricsUpdated;
     internal event Action<NativeCoverPayload>? NativeCoverUpdated;
+    internal event Action<bool, double>? ShellWindowChanged;
     internal event EventHandler<LyricsContentVisibilityChangedEventArgs>? LyricsContentVisibilityChanged;
     internal event EventHandler? RecreateWindowRequested;
 
@@ -462,6 +464,24 @@ public partial class MainWindow : Window, IDisposable
         }
     }
 
+    internal void ShowFromHost()
+    {
+        _presentationVisible = true;
+        _regionVisibility.SetVisible(_isLyricsContentVisible);
+        if (!IsVisible) Show();
+    }
+
+    internal async Task HideFromHostAsync()
+    {
+        _presentationVisible = false;
+        await _regionVisibility.HideAsync();
+        if (Volatile.Read(ref _isDisposed) == 0 && !_presentationVisible &&
+            _regionVisibility.Phase == LyricsRegionVisibilityPhase.Hidden && IsVisible)
+        {
+            Hide();
+        }
+    }
+
     internal void CloseFromHost()
     {
         _isClosingFromHost = true;
@@ -476,7 +496,6 @@ public partial class MainWindow : Window, IDisposable
         {
             e.Cancel = true;
             app.MarkLyricsHiddenByUser();
-            Hide();
         }
     }
 
@@ -1089,7 +1108,10 @@ public partial class MainWindow : Window, IDisposable
             var shellCode = (int)(wParam.ToInt64() & 0x7FFF);
             if (shellCode is 1 /* HSHELL_WINDOWCREATED */ or 2 /* HSHELL_WINDOWDESTROYED */)
             {
-                _embeddedTaskbarAnchor.NotifyShellWindowChanged(isWindowDestroyed: shellCode == 2);
+                var now = EmbeddedTaskbarAnchor.AnimationClockMilliseconds;
+                var destroyed = shellCode == 2;
+                _embeddedTaskbarAnchor.NotifyShellWindowChanged(destroyed, now);
+                ShellWindowChanged?.Invoke(destroyed, now);
             }
         }
 
@@ -1148,7 +1170,7 @@ public partial class MainWindow : Window, IDisposable
 
         _isLyricsContentVisible = transition.IsVisible;
         _awaitingPlaybackEntryFrame = transition.IsVisible && awaitPlaybackFrame;
-        _regionVisibility.SetVisible(transition.IsVisible);
+        _regionVisibility.SetVisible(_presentationVisible && transition.IsVisible);
         LyricsContentVisibilityChanged?.Invoke(
             this,
             new LyricsContentVisibilityChangedEventArgs(transition.IsVisible));

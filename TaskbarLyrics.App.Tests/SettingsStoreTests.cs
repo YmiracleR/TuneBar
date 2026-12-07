@@ -80,12 +80,12 @@ public sealed class SettingsStoreTests
         loaded.WindowWidth = 360;
         Assert.True(store.Save(loaded));
         var roundTripped = store.Load();
-        Assert.Equal(360, roundTripped.WindowWidth);
+        Assert.Equal(400, roundTripped.WindowWidth);
         Assert.Equal(hasFloatingWidth ? 860 : 620, roundTripped.FloatingWindowWidth);
         roundTripped.UseFloatingWindow = true;
         Assert.Equal(roundTripped.FloatingWindowWidth, roundTripped.GetWindowWidth());
         roundTripped.UseFloatingWindow = false;
-        Assert.Equal(360, roundTripped.GetWindowWidth());
+        Assert.Equal(400, roundTripped.GetWindowWidth());
     }
 
     [Theory]
@@ -294,15 +294,20 @@ public sealed class SettingsStoreTests
         using var files = new TestDirectory();
         var directory = files.Path;
         var filePath = Path.Combine(directory, "settings.json");
-        File.WriteAllText(filePath, "{\"FontSize\":200,\"CoverSize\":500,\"CoverGap\":500,\"CoverCornerRadius\":500,\"LyricsLayoutScalePercent\":500}");
+        File.WriteAllText(filePath, "{\"FontSize\":200,\"CoverSize\":500,\"CoverGap\":500,\"WindowWidth\":1600,\"CoverCornerRadius\":500,\"LyricsLayoutScalePercent\":500}");
 
-        var loaded = new SettingsStore(filePath).Load();
+        var store = new SettingsStore(filePath);
+        var loaded = store.Load();
 
         Assert.Equal(AppSettings.ExtendedFontSizeMax, loaded.FontSize);
         Assert.Equal(AppSettings.ExtendedCoverSizeMax, loaded.CoverSize);
-        Assert.Equal(AppSettings.CoverGapMax, loaded.CoverGap);
+        var metrics = LyricsLayoutMetrics.Create(loaded);
+        Assert.Equal(AppSettings.DefaultCoverGap * 3, metrics.CoverGap);
+        Assert.Equal(1000, loaded.WindowWidth);
         Assert.Equal(AppSettings.ExtendedCoverSizeMax / 2, loaded.CoverCornerRadius);
         Assert.Equal(AppSettings.MaximumLyricsLayoutScalePercent, loaded.LyricsLayoutScalePercent);
+        Assert.True(store.Save(loaded));
+        Assert.DoesNotContain("\"CoverGap\"", File.ReadAllText(filePath));
     }
 
     [Fact]
@@ -445,11 +450,11 @@ public sealed class SettingsStoreTests
         var loaded = store.Load();
 
         Assert.True(loaded.UseFloatingWindow);
-        Assert.Equal(100, loaded.WindowWidth);
+        Assert.Equal(400, loaded.WindowWidth);
         Assert.Equal(-36, loaded.XOffset);
         Assert.Equal(18, loaded.YOffset);
         Assert.True(store.Save(loaded));
-        Assert.Equal(100, store.Load().WindowWidth);
+        Assert.Equal(400, store.Load().WindowWidth);
     }
 
     [Fact]

@@ -14,6 +14,7 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
     private static readonly TimeSpan IdleRefreshInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan IdleSnapshotLifetime = IdleRefreshInterval + SnapshotLifetime;
     private static readonly TimeSpan EventCoalesceInterval = TimeSpan.FromMilliseconds(40);
+    internal const int ShellBurstMilliseconds = 450;
     private readonly object _gate = new();
     private readonly Func<IntPtr, Rect, CancellationToken, TaskbarInterval[]?> _read;
     private readonly TimeProvider _clock;
@@ -32,6 +33,7 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
     private long? _uncertainSince;
     private long? _lastShellDestroyAt;
     private long? _lastShellEventAt;
+    private long _lastShellChangeVersion;
     private long _changeVersion;
     private TaskbarInterval[]? _lastObserved;
 
@@ -84,13 +86,11 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
             if (_disposed) return;
             var now = _clock.GetTimestamp();
             _changeVersion++;
+            _lastShellChangeVersion = _changeVersion;
             _lastObserved = null;
             _changedAt = now;
             _lastShellEventAt = now;
-            if (isWindowDestroyed)
-            {
-                _lastShellDestroyAt = now;
-            }
+            _lastShellDestroyAt = isWindowDestroyed ? now : null;
             _uncertainSince = null;
             _hasRequested = false;
         }
@@ -118,12 +118,11 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
                 _changedAt = _clock.GetTimestamp();
             }
 
-            var shellBurstActive = _lastShellEventAt is { } shellAt &&
-                                   _clock.GetElapsedTime(shellAt) < TimeSpan.FromMilliseconds(450);
+            var shellBurstActive = IsShellBurstActive();
             var fastRefresh = !_eventMonitoring || _readFailed || _uncertainSince is not null ||
                               _snapshot is null || IsSettling() || shellBurstActive;
             var interval = shellBurstActive
-                ? TimeSpan.FromMilliseconds(35)
+                ? TimeSpan.FromMilliseconds(20)
                 : (fastRefresh ? RefreshInterval : IdleRefreshInterval);
             var coalescing = !shellBurstActive && _eventMonitoring && _uncertainSince is { } changed &&
                              _clock.GetElapsedTime(changed) < EventCoalesceInterval;
@@ -150,6 +149,9 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
 
     private bool IsSettling() => _changedAt is { } changed && _clock.GetElapsedTime(changed) < SnapshotLifetime;
 
+    private bool IsShellBurstActive() => _lastShellEventAt is { } shellAt &&
+        _clock.GetElapsedTime(shellAt) < TimeSpan.FromMilliseconds(ShellBurstMilliseconds);
+
     public void Invalidate()
     {
         lock (_gate)
@@ -171,6 +173,7 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
         _uncertainSince = null;
         _lastShellDestroyAt = null;
         _lastShellEventAt = null;
+        _lastShellChangeVersion = 0;
         _readFailed = false;
         _changeVersion++;
         _generation++;
@@ -208,9 +211,16 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
             {
                 var recentShellDestroy = _lastShellDestroyAt is { } destroyedAt &&
                     _clock.GetElapsedTime(destroyedAt) <= TimeSpan.FromMilliseconds(650);
-                if (!_disposed && _eventMonitoring && !recentShellDestroy && _generation == generation && _request == request &&
-                    _changeVersion != changeVersion && occupied is not null &&
-                    _clock.GetElapsedTime(started) <= SnapshotLifetime && _snapshot is { } prior &&
+                var shellBurstActive = IsShellBurstActive();
+                var validRequest = !_disposed && _generation == generation && _request == request &&
+                    changeVersion >= _lastShellChangeVersion;
+                var latestChange = _changeVersion == changeVersion;
+                var fresh = occupied is not null && _clock.GetElapsedTime(started) <= SnapshotLifetime;
+                // During a slide, location notifications can arrive faster
+                // than one tree read. Keep full samples from this shell event.
+                var animationSample = shellBurstActive && fresh;
+                if (validRequest && _eventMonitoring && !recentShellDestroy && !shellBurstActive &&
+                    !latestChange && fresh && occupied is not null && _snapshot is { } prior &&
                     _clock.GetElapsedTime(prior.Timestamp) <= IdleSnapshotLifetime &&
                     (_uncertainSince is not { } uncertain || _clock.GetElapsedTime(uncertain) <= SnapshotLifetime))
                 {
@@ -220,23 +230,23 @@ internal sealed class TaskbarOccupiedSpaceProvider : IDisposable
                     _snapshot = new Snapshot(MergeOccupancy(prior.Occupied, occupied), prior.Timestamp);
                     accepted = true;
                 }
-                if (!_disposed && _generation == generation && _request == request && _changeVersion == changeVersion)
+                if (validRequest && (latestChange || animationSample))
                 {
-                    if (occupied is null || _clock.GetElapsedTime(started) > SnapshotLifetime)
+                    if (!fresh || occupied is null)
                     {
                         MarkReadFailure(started);
                     }
                     else
                     {
                         occupied = occupied.OrderBy(item => item.Start).ThenBy(item => item.End).Distinct().ToArray();
-                        var confirmed = !_eventMonitoring || recentShellDestroy ||
+                        var confirmed = !_eventMonitoring || recentShellDestroy || shellBurstActive ||
                             (_lastObserved is not null && _lastObserved.SequenceEqual(occupied));
                         if (_eventMonitoring && (_lastObserved is null || !_lastObserved.SequenceEqual(occupied)))
                             _changedAt = _clock.GetTimestamp(); // even a missed event enters short polling
                         var safeBounds = confirmed || _snapshot is null ? occupied
                             : MergeOccupancy(_snapshot.Occupied, occupied);
-                        // New occupancy shrinks free space immediately. Removed
-                        // occupancy is released only after a matching second read.
+                        // Outside a shell transition, keep previous occupancy
+                        // until a second read confirms that the space is free.
                         _snapshot = new Snapshot(safeBounds, started);
                         _lastObserved = occupied;
                         _readFailed = false;

@@ -101,7 +101,7 @@ internal sealed record LyricsLayoutMetrics
         var baseCoverSize = AppSettings.ClampCoverSize(settings.CoverSize);
         var fontSize = baseFontSize * scale * (settings.SingleLineLyrics ? SingleLineFontSizeMultiplier : 1);
         var coverSize = AlignPixel(baseCoverSize * scale, pixelsPerDip);
-        var coverGap = AlignPixel(AppSettings.ClampCoverGap(settings.CoverGap) * scale, pixelsPerDip);
+        var coverGap = AlignPixel(AppSettings.DefaultCoverGap * scale, pixelsPerDip);
         var baseCornerRadius = AppSettings.ClampCoverCornerRadius(settings.CoverCornerRadius, baseCoverSize);
         var coverCornerRadius = Math.Min(
             AlignPixel(baseCornerRadius * scale, pixelsPerDip),

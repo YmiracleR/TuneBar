@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using TaskbarLyrics.Core.Models;
 using TaskbarLyrics.Core.Services;
@@ -18,6 +19,7 @@ using SystemColors = System.Windows.SystemColors;
 using Brushes = System.Windows.Media.Brushes;
 using FontFamily = System.Windows.Media.FontFamily;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using Drawing = System.Drawing;
 
 namespace TaskbarLyrics.App;
 
@@ -67,6 +69,10 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
     private DateTimeOffset _lastTimelinePaintUtc;
     private int _showVersion;
     private CancellationTokenSource? _showCancellation;
+    private double _brightness = AppSettings.DefaultEmbeddedPanelBrightness;
+    private double _tintOpacity = AppSettings.DefaultEmbeddedPanelTintOpacity;
+    private double _blurAmount = AppSettings.DefaultEmbeddedPanelBlurAmount;
+    private Color _backdropColor = Color.FromRgb(128, 128, 128);
 
     internal bool IsOpening { get; private set; }
     internal bool IsClosing { get; private set; }
@@ -103,7 +109,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         AppVolumeSlider.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(OnAppVolumeDragFinished), true);
         AppVolumeSlider.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler(OnAppVolumeThumbDragStarted), true);
         AppVolumeSlider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(OnAppVolumeThumbDragCompleted), true);
-        ApplyTheme();
+        ApplyMaterial();
         PaintLoopMode();
     }
 
@@ -126,14 +132,16 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
     }
 
     private string? _coverUri;
+    private string? _fallbackCoverUri;
     private string? _sourceUri;
 
     private void UpdateArtwork(string? cover, string? fallback, PlayerSourceBadge badge)
     {
         var uri = string.IsNullOrEmpty(cover) ? fallback : cover;
-        if (_coverUri != uri)
+        if (_coverUri != uri || _fallbackCoverUri != fallback)
         {
             _coverUri = uri;
+            _fallbackCoverUri = fallback;
             TaskObserver.Observe(LoadCoverAsync(uri, fallback), "taskbar panel artwork");
         }
         if (_sourceUri != badge.IconDataUri)
@@ -146,9 +154,10 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
 
     private async Task LoadCoverAsync(string? uri, string? fallback)
     {
-        var hasAlbumCover = !string.IsNullOrEmpty(uri) && !string.Equals(uri, fallback, StringComparison.Ordinal);
-        var image = await PanelImageSource.LoadAsync(uri) ?? await PanelImageSource.LoadAsync(fallback);
-        if (!_disposed && _coverUri == uri)
+        var image = await PanelImageSource.LoadAsync(uri);
+        var hasAlbumCover = image is not null && uri != fallback;
+        if (image is null && uri != fallback) image = await PanelImageSource.LoadAsync(fallback);
+        if (!_disposed && _coverUri == uri && _fallbackCoverUri == fallback)
         {
             CoverBrush.ImageSource = image;
             CoverFallback.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
@@ -279,10 +288,81 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
 
     internal void ConfigureMaterial(double brightness, double tintOpacity, double blurAmount)
     {
-        if (_disposed) return;
-        _ = brightness;
-        _ = tintOpacity;
-        _ = blurAmount;
+        if (_disposed || (_brightness, _tintOpacity, _blurAmount) == (brightness, tintOpacity, blurAmount)) return;
+        _brightness = brightness;
+        _tintOpacity = tintOpacity;
+        _blurAmount = blurAmount;
+        ApplyMaterial();
+    }
+
+    private void CaptureBackdrop(int x, int y, int width, int height, DisplayMonitor display, double scale)
+    {
+        BackdropImage.Source = null;
+        _backdropColor = Color.FromRgb(128, 128, 128);
+        if (SystemParameters.HighContrast || width <= 0 || height <= 0) return;
+
+        // Keep enough pixels around the card for changes to the blur radius while it is open.
+        var padding = (int)Math.Ceiling(AppSettings.MaxEmbeddedPanelBlurAmount * scale);
+        var bounds = display.Bounds;
+        var capture = Drawing.Rectangle.Intersect(
+            new Drawing.Rectangle(x - padding, y - padding, width + 2 * padding, height + 2 * padding),
+            new Drawing.Rectangle(bounds.Left, bounds.Top, bounds.Width, bounds.Height));
+        if (capture.Width <= 0 || capture.Height <= 0) return;
+
+        try
+        {
+            const Drawing.Imaging.PixelFormat format = Drawing.Imaging.PixelFormat.Format32bppRgb;
+            using var bitmap = new Drawing.Bitmap(capture.Width, capture.Height, format);
+            using (var graphics = Drawing.Graphics.FromImage(bitmap))
+            {
+                // SourceCopy omits layered windows, including the panel itself if it is reopening.
+                graphics.CopyFromScreen(capture.Location, Drawing.Point.Empty, capture.Size, Drawing.CopyPixelOperation.SourceCopy);
+            }
+
+            _backdropColor = SampleBackdropColor(bitmap, x - capture.Left, y - capture.Top, width, height);
+            var pixels = bitmap.LockBits(new Drawing.Rectangle(Drawing.Point.Empty, capture.Size), Drawing.Imaging.ImageLockMode.ReadOnly, format);
+            try
+            {
+                var image = new WriteableBitmap(capture.Width, capture.Height, 96, 96, PixelFormats.Bgr32, null);
+                image.WritePixels(new Int32Rect(0, 0, capture.Width, capture.Height), pixels.Scan0,
+                    pixels.Stride * pixels.Height, pixels.Stride, 0, 0);
+                image.Freeze();
+                BackdropImage.Source = image;
+            }
+            finally
+            {
+                bitmap.UnlockBits(pixels);
+            }
+
+            Canvas.SetLeft(BackdropImage, (capture.Left - x) / scale);
+            Canvas.SetTop(BackdropImage, (capture.Top - y) / scale);
+            BackdropImage.Width = capture.Width / scale;
+            BackdropImage.Height = capture.Height / scale;
+            BackdropClip.Rect = new Rect(0, 0, width / scale, height / scale);
+        }
+        catch (ExternalException exception)
+        {
+            Log.Diagnostic("CONTROL_PANEL", $"Backdrop unavailable: 0x{exception.HResult:X}");
+        }
+    }
+
+    private static Color SampleBackdropColor(Drawing.Bitmap bitmap, int x, int y, int width, int height)
+    {
+        int red = 0, green = 0, blue = 0;
+        for (var row = 1; row <= 3; row++)
+        {
+            var sampleY = Math.Clamp(y + row * height / 4, 0, bitmap.Height - 1);
+            for (var column = 1; column <= 3; column++)
+            {
+                var sampleX = Math.Clamp(x + column * width / 4, 0, bitmap.Width - 1);
+                var pixel = bitmap.GetPixel(sampleX, sampleY);
+                red += pixel.R;
+                green += pixel.G;
+                blue += pixel.B;
+            }
+        }
+
+        return Color.FromRgb((byte)(red / 9), (byte)(green / 9), (byte)(blue / 9));
     }
 
     private void OnHoverTick(object? sender, EventArgs e)
@@ -319,10 +399,6 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         {
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
             if (_disposed || version != _showVersion) return;
-            ApplyTheme();
-            RefreshAudioOutputDevices();
-            RefreshAppVolume();
-            PaintLoopMode();
             var work = display.WorkArea;
             var area = new Rect(work.Left, work.Top, work.Width, work.Height);
             var scale = display.PixelsPerDip;
@@ -335,8 +411,16 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
             if (scale <= 0) scale = display.PixelsPerDip;
             var size = new Size(ActualWidth * scale, ActualHeight * scale);
             var position = LyricsControlPanelPlacement.Place(anchor, area, size, scale, coverPosition);
-            TaskbarNativeMethods.SetWindowPos(hwnd, new IntPtr(-1) /* HWND_TOPMOST */, (int)Math.Round(position.X), (int)Math.Round(position.Y),
-                (int)Math.Round(size.Width), (int)Math.Round(size.Height), TaskbarNativeMethods.SWP_NOACTIVATE);
+            var x = (int)Math.Round(position.X);
+            var y = (int)Math.Round(position.Y);
+            var width = (int)Math.Round(size.Width);
+            var height = (int)Math.Round(size.Height);
+            TaskbarNativeMethods.SetWindowPos(hwnd, new IntPtr(-1) /* HWND_TOPMOST */, x, y, width, height, TaskbarNativeMethods.SWP_NOACTIVATE);
+            CaptureBackdrop(x, y, width, height, display, scale);
+            ApplyMaterial();
+            RefreshAudioOutputDevices();
+            RefreshAppVolume();
+            PaintLoopMode();
             NativeWindowInteraction.SetClickThrough(hwnd, false);
             VisualRoot.IsHitTestVisible = true;
             PaintTimeline();
@@ -394,6 +478,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         FloatingPanelAnimation.Fade(VisualRoot, visible: false, immediate: true);
         if (!IsVisible) return;
         Hide();
+        BackdropImage.Source = null;
         IsClosing = false;
         Hidden?.Invoke(this, EventArgs.Empty);
         App.ScheduleWorkingSetTrim();
@@ -410,13 +495,21 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
     }
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e) => ShowKeyboardFocus = false;
-    private void OnThemeChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(ApplyTheme);
+    private void OnThemeChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(ApplyMaterial);
 
-    private void ApplyTheme()
+    private void ApplyMaterial()
     {
         if (_disposed) return;
-        if (SystemParameters.HighContrast)
+        var highContrast = SystemParameters.HighContrast;
+        Backdrop.Visibility = !highContrast && BackdropImage.Source is not null && _blurAmount > 0 && _tintOpacity < 1
+            ? Visibility.Visible : Visibility.Collapsed;
+        BackdropBlur.Radius = _blurAmount;
+        if (highContrast)
         {
+            Resources["PanelCardBackgroundBrush"] = SystemColors.WindowBrush;
+            Resources["AudioPopupBackgroundBrush"] = SystemColors.WindowBrush;
+            Resources["PanelCardBorderBrush"] = SystemColors.WindowTextBrush;
+            ApplyControlPalette(SystemColors.WindowTextColor);
             Resources["PanelForeground"] = SystemColors.WindowTextBrush;
             Resources["PanelSubtle"] = SystemColors.WindowTextBrush;
             Resources["PanelLine"] = SystemColors.WindowTextBrush;
@@ -425,20 +518,38 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
             return;
         }
 
-        // Unified high-contrast dark immersive palette so text & audio popup are always crystal clear
-        Resources["PanelCardBackgroundBrush"] = CreateFrozenBrush(Color.FromArgb(245, 24, 27, 34));
-        Resources["PanelCardBorderBrush"] = CreateFrozenBrush(Color.FromArgb(64, 255, 255, 255));
-        Resources["PanelForeground"] = CreateFrozenBrush(Colors.White);
-        Resources["PanelSubtle"] = CreateFrozenBrush(Color.FromRgb(194, 203, 216));
-        Resources["PanelLine"] = CreateFrozenBrush(Color.FromArgb(88, 255, 255, 255));
-        Resources["PanelButton"] = CreateFrozenBrush(Colors.White);
-        Resources["PanelButtonText"] = CreateFrozenBrush(Color.FromRgb(22, 24, 30));
-        Resources["AudioPopupBackgroundBrush"] = CreateFrozenBrush(Color.FromArgb(252, 31, 35, 44));
-        Resources["AudioPopupBorderBrush"] = CreateFrozenBrush(Color.FromArgb(76, 255, 255, 255));
-        Resources["AudioRowHoverBrush"] = CreateFrozenBrush(Color.FromArgb(42, 255, 255, 255));
-        Resources["AudioRowSelectedBrush"] = CreateFrozenBrush(Color.FromArgb(32, 56, 189, 248));
-        Resources["AudioAccentCheckBrush"] = CreateFrozenBrush(Color.FromRgb(56, 189, 248));
+        var tint = (byte)Math.Round(255 * _brightness);
+        // Keep one alpha step so the layered window still receives input at zero opacity.
+        var alpha = (byte)Math.Max(1, Math.Round(255 * _tintOpacity));
+        var tintColor = Color.FromRgb(tint, tint, tint);
+        var cardColor = MixColors(_backdropColor, tintColor, _tintOpacity);
+        var luminance = 0.2126 * cardColor.ScR + 0.7152 * cardColor.ScG + 0.0722 * cardColor.ScB;
+        var foreground = luminance >= 0.179 ? Colors.Black : Colors.White;
+        var inverse = luminance >= 0.179 ? Colors.White : Colors.Black;
+        Resources["PanelCardBackgroundBrush"] = CreateFrozenBrush(Color.FromArgb(alpha, tint, tint, tint));
+        Resources["PanelCardBorderBrush"] = CreateFrozenBrush(Color.FromArgb(64, foreground.R, foreground.G, foreground.B));
+        Resources["PanelForeground"] = CreateFrozenBrush(foreground);
+        Resources["PanelSubtle"] = CreateFrozenBrush(MixColors(foreground, cardColor, 0.16));
+        Resources["PanelLine"] = CreateFrozenBrush(Color.FromArgb(88, foreground.R, foreground.G, foreground.B));
+        Resources["PanelButton"] = CreateFrozenBrush(foreground);
+        Resources["PanelButtonText"] = CreateFrozenBrush(inverse);
+        // The popup needs a solid surface even when the main card is translucent.
+        Resources["AudioPopupBackgroundBrush"] = CreateFrozenBrush(MixColors(cardColor, inverse, 0.08));
+        ApplyControlPalette(foreground);
     }
+
+    private void ApplyControlPalette(Color foreground)
+    {
+        Resources["AudioControlBackgroundBrush"] = CreateFrozenBrush(Color.FromArgb(18, foreground.R, foreground.G, foreground.B));
+        Resources["AudioControlBorderBrush"] = CreateFrozenBrush(Color.FromArgb(34, foreground.R, foreground.G, foreground.B));
+        Resources["AudioRowHoverBrush"] = CreateFrozenBrush(Color.FromArgb(42, foreground.R, foreground.G, foreground.B));
+        Resources["AudioRowSelectedBrush"] = CreateFrozenBrush(Color.FromArgb(32, foreground.R, foreground.G, foreground.B));
+    }
+
+    private static Color MixColors(Color first, Color second, double weight) => Color.FromRgb(
+        (byte)Math.Round(first.R + (second.R - first.R) * weight),
+        (byte)Math.Round(first.G + (second.G - first.G) * weight),
+        (byte)Math.Round(first.B + (second.B - first.B) * weight));
 
     private static SolidColorBrush CreateFrozenBrush(Color color)
     {
@@ -476,20 +587,18 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         AudioDeviceItemsPanel.Children.Clear();
         if (devices.Count == 0)
         {
-            AudioDeviceItemsPanel.Children.Add(new TextBlock
+            var emptyMessage = new TextBlock
             {
                 Text = Text.T("UI_NoAudioOutputDevices"),
                 Margin = new Thickness(10, 6, 10, 6),
-                FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)Resources["PanelSubtle"]
-            });
+                FontSize = 12
+            };
+            emptyMessage.SetResourceReference(TextBlock.ForegroundProperty, "PanelSubtle");
+            AudioDeviceItemsPanel.Children.Add(emptyMessage);
             return;
         }
 
         var itemStyle = (Style)Resources["AudioDeviceOptionButtonStyle"];
-        var fgBrush = (System.Windows.Media.Brush)Resources["PanelForeground"];
-        var subtleBrush = (System.Windows.Media.Brush)Resources["PanelSubtle"];
-        var checkBrush = (System.Windows.Media.Brush)Resources["AudioAccentCheckBrush"];
 
         foreach (var device in devices)
         {
@@ -502,10 +611,10 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
                 Text = device.FriendlyName,
                 FontSize = 12.5,
                 FontWeight = device.IsDefault ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = device.IsDefault ? fgBrush : subtleBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            nameBlock.SetResourceReference(TextBlock.ForegroundProperty, device.IsDefault ? "PanelForeground" : "PanelSubtle");
             rowGrid.Children.Add(nameBlock);
 
             if (device.IsDefault)
@@ -516,9 +625,9 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
                     Margin = new Thickness(10, 0, 0, 0),
                     FontSize = 13,
                     FontWeight = FontWeights.Bold,
-                    Foreground = checkBrush,
                     VerticalAlignment = VerticalAlignment.Center
                 };
+                checkBlock.SetResourceReference(TextBlock.ForegroundProperty, "PanelForeground");
                 Grid.SetColumn(checkBlock, 1);
                 rowGrid.Children.Add(checkBlock);
             }
@@ -871,6 +980,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         _volumePopupCloseTimer.Tick -= OnVolumePopupCloseTick;
         AudioDevicePopup.IsOpen = false;
         AppVolumePopup.IsOpen = false;
+        BackdropImage.Source = null;
         if (_vinylStarted) { _vinylStoryboard.Stop(this); _vinylStarted = false; _vinylRotating = false; }
         FloatingPanelAnimation.Fade(VisualRoot, visible: false, immediate: true);
         SourceInitialized -= OnSourceInitialized; Deactivated -= OnDeactivated;

@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Restarts the local TaskbarLyrics application.
+Restarts the local BarTune application.
 
 .DESCRIPTION
-The default mode stops any existing TaskbarLyrics.App processes and runs the
+The default mode stops BarTune in the current Windows session and runs the
 application in the foreground. Use -StopOnly to stop the application without
 starting it, or -NoWait to start it in the background and return after the
 application process is observed.
@@ -16,7 +16,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$script:TaskbarLyricsProcessName = 'TaskbarLyrics.App'
+$script:TaskbarLyricsProcessName = 'BarTune'
 $script:ShutdownGracePeriodMilliseconds = 800
 $script:StartupPollMilliseconds = 250
 $script:StartupTimeoutSeconds = 30
@@ -66,7 +66,9 @@ function Get-TaskbarLyricsProcesses {
     [CmdletBinding()]
     param()
 
-    $candidates = @(Get-Process -Name $script:TaskbarLyricsProcessName -ErrorAction SilentlyContinue)
+    $sessionId = (Get-Process -Id $PID).SessionId
+    $candidates = @(Get-Process -Name $script:TaskbarLyricsProcessName -ErrorAction SilentlyContinue |
+        Where-Object SessionId -EQ $sessionId)
     return @(Select-TaskbarLyricsProcesses -Processes $candidates)
 }
 
@@ -127,10 +129,10 @@ function Stop-TaskbarLyricsProcesses {
             Stop-Process -InputObject $process -Force -ErrorAction Stop
         }
         catch [System.InvalidOperationException] {
-            Write-Verbose 'A selected TaskbarLyrics.App process exited during shutdown.'
+            Write-Verbose 'A selected BarTune process exited during shutdown.'
         }
         catch [System.ArgumentException] {
-            Write-Verbose 'A selected TaskbarLyrics.App process exited before force termination.'
+            Write-Verbose 'A selected BarTune process exited before force termination.'
         }
     }
 }

@@ -171,15 +171,15 @@ public sealed class CompactTaskbarLayoutTests
     [Fact]
     public void SidebarWindowLengthSetsItsHeightFromTheTopOfTheVerticalTaskbar()
     {
-        var settings = new AppSettings { WindowWidth = 300 };
+        var settings = new AppSettings { WindowWidth = 400 };
         var display = new DisplayMonitor("side", "Side", true,
             new NativeRect(0, 0, 1920, 900), new NativeRect(48, 0, 1920, 900), 1);
         var constraints = TaskbarEmbeddingLayoutPolicy.FromDisplay(display);
         var bounds = TaskbarEmbeddingLayoutPolicy.GetInputBounds(settings, constraints, 1920);
         var taskbar = new TaskbarBounds(0, 0, 48, 900);
         var position = EmbeddedTaskbarPosition.Calculate(settings, taskbar, 1);
-        Assert.Equal(300, position.Height);
-        Assert.Equal(900, bounds.MaxWindowWidth);
+        Assert.Equal(400, position.Height);
+        Assert.Equal(900, bounds.MaxTaskbarHeight);
         Assert.Equal(0, position.Top);
         settings.WindowWidth = 600;
         position = EmbeddedTaskbarPosition.Calculate(settings, taskbar, 1);

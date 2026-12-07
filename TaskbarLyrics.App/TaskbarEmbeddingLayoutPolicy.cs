@@ -64,9 +64,7 @@ internal readonly record struct TaskbarEmbeddingInputBounds(
     double MaxTaskbarHeight,
     double MaxScalePercent,
     double MaxFontSize,
-    double MaxCoverSize,
-    double MaxCoverGap,
-    double MaxWindowWidth)
+    double MaxCoverSize)
 {
     public static TaskbarEmbeddingInputBounds Unconstrained(double fallbackWidth)
     {
@@ -76,9 +74,7 @@ internal readonly record struct TaskbarEmbeddingInputBounds(
             100000,
             AppSettings.MaximumLyricsLayoutScalePercent,
             AppSettings.ExtendedFontSizeMax,
-            AppSettings.ExtendedCoverSizeMax,
-            AppSettings.CoverGapMax,
-            AppSettings.MaximumWindowWidth);
+            AppSettings.ExtendedCoverSizeMax);
     }
 }
 
@@ -89,6 +85,7 @@ internal readonly record struct TaskbarEmbeddingLayoutResult(
 
 internal static class TaskbarEmbeddingLayoutPolicy
 {
+    internal const double MinimumSupportedTaskbarWidth = 100;
     private const double Epsilon = 0.01;
     private const double DefaultSafeScalePercent = AppSettings.DefaultLyricsLayoutScalePercent;
 
@@ -113,13 +110,12 @@ internal static class TaskbarEmbeddingLayoutPolicy
 
         old = HorizontalConstraints(old);
         current = HorizontalConstraints(current);
-        if (Math.Abs(old.MaxHeight - current.MaxHeight) < Epsilon || current.MaxWidth < AppSettings.MinimumWindowWidth)
+        if (Math.Abs(old.MaxHeight - current.MaxHeight) < Epsilon || current.MaxWidth < MinimumSupportedTaskbarWidth)
             return scale;
 
         var requested = AppSettings.ClampLyricsLayoutScalePercent(scale * current.MaxHeight / old.MaxHeight);
         var candidate = settings.Clone();
         candidate.LyricsLayoutScalePercent = requested;
-        candidate.WindowWidth = AppSettings.ClampEffectiveWindowWidth(candidate.WindowWidth, current.MaxWidth);
         return CanFit(candidate, current)
             ? requested
             : FindMaximumScalePercent(candidate, current, requested);
@@ -139,21 +135,18 @@ internal static class TaskbarEmbeddingLayoutPolicy
         TaskbarEmbeddingConstraints constraints)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (!constraints.IsSupported || constraints.MaxWidth < AppSettings.MinimumWindowWidth)
+        if (!constraints.IsSupported || constraints.MaxWidth < MinimumSupportedTaskbarWidth)
         {
             return false;
         }
 
-        var effectiveWidth = AppSettings.CalculateEffectiveWindowWidth(
-            settings.WindowWidth);
         var displayConstraints = GetDisplayConstraints(constraints);
         foreach (var display in displayConstraints)
         {
-            // Fit limits must use the requested size. The compact renderer clamps
-            // its output to the taskbar height, which would make every zoom fit.
+            // The renderer fits the length to the screen independently. Use the requested
+            // content height here because the compact renderer clamps its output height.
             var metrics = CreateEmbeddedMetrics(settings, display.PixelsPerDip);
-            if (effectiveWidth > display.MaxWidth + Epsilon ||
-                metrics.DesiredWindowHeight > display.MaxHeight + Epsilon)
+            if (metrics.DesiredWindowHeight > display.MaxHeight + Epsilon)
             {
                 return false;
             }
@@ -177,7 +170,7 @@ internal static class TaskbarEmbeddingLayoutPolicy
 
         var safeSettings = settings.Clone();
         ResetLayoutValues(safeSettings);
-        if (!constraints.IsSupported || constraints.MaxWidth < AppSettings.MinimumWindowWidth)
+        if (!constraints.IsSupported || constraints.MaxWidth < MinimumSupportedTaskbarWidth)
         {
             return new TaskbarEmbeddingLayoutResult(
                 false,
@@ -185,7 +178,6 @@ internal static class TaskbarEmbeddingLayoutPolicy
                 Text.T("Display_InsufficientSpace"));
         }
 
-        safeSettings.WindowWidth = FindSafeWindowWidth(constraints.MaxWidth);
         safeSettings.LyricsLayoutScalePercent = FindMaximumScalePercent(
             safeSettings,
             constraints,
@@ -212,7 +204,7 @@ internal static class TaskbarEmbeddingLayoutPolicy
         ArgumentNullException.ThrowIfNull(settings);
         if (HasOnlySidebars(constraints)) return;
         constraints = HorizontalConstraints(constraints);
-        if (!constraints.IsSupported || constraints.MaxWidth < AppSettings.MinimumWindowWidth)
+        if (!constraints.IsSupported || constraints.MaxWidth < MinimumSupportedTaskbarWidth)
         {
             return;
         }
@@ -224,7 +216,6 @@ internal static class TaskbarEmbeddingLayoutPolicy
             return;
         }
 
-        settings.WindowWidth = AppSettings.ClampEffectiveWindowWidth(settings.WindowWidth, constraints.MaxWidth);
         settings.LyricsLayoutScalePercent = FindMaximumScalePercent(
             settings,
             constraints,
@@ -235,9 +226,6 @@ internal static class TaskbarEmbeddingLayoutPolicy
         settings.CoverSize = Math.Min(
             settings.CoverSize,
             FindMaximumCoverSize(settings, constraints));
-        settings.CoverGap = Math.Min(
-            settings.CoverGap,
-            FindMaximumCoverGap(settings, constraints));
         settings.CoverCornerRadius = AppSettings.ClampCoverCornerRadius(
             settings.CoverCornerRadius,
             settings.CoverSize);
@@ -255,12 +243,11 @@ internal static class TaskbarEmbeddingLayoutPolicy
             {
                 IsSupported = true,
                 MaxTaskbarWidth = constraints.MaxWidth,
-                MaxTaskbarHeight = constraints.MaxHeight,
-                MaxWindowWidth = Math.Clamp(constraints.MaxHeight, AppSettings.MinimumWindowWidth, AppSettings.MaximumWindowWidth)
+                MaxTaskbarHeight = constraints.MaxHeight
             };
         }
         constraints = HorizontalConstraints(constraints);
-        if (!constraints.IsSupported || constraints.MaxWidth < AppSettings.MinimumWindowWidth)
+        if (!constraints.IsSupported || constraints.MaxWidth < MinimumSupportedTaskbarWidth)
         {
             return constraints.IsSupported
                 ? new TaskbarEmbeddingInputBounds(
@@ -269,16 +256,13 @@ internal static class TaskbarEmbeddingLayoutPolicy
                     constraints.MaxHeight,
                     AppSettings.MaximumLyricsLayoutScalePercent,
                     AppSettings.ExtendedFontSizeMax,
-                    AppSettings.ExtendedCoverSizeMax,
-                    AppSettings.CoverGapMax,
-                    AppSettings.MaximumWindowWidth)
+                    AppSettings.ExtendedCoverSizeMax)
                 : TaskbarEmbeddingInputBounds.Unconstrained(fallbackWidth);
         }
 
         var normalized = settings.Clone();
         normalized.NormalizeLyricsLayout();
         normalized.NormalizeWindowLayout();
-        normalized.WindowWidth = AppSettings.ClampEffectiveWindowWidth(normalized.WindowWidth, constraints.MaxWidth);
         var maxScale = FindMaximumScalePercent(
             normalized,
             constraints,
@@ -286,20 +270,13 @@ internal static class TaskbarEmbeddingLayoutPolicy
         normalized.LyricsLayoutScalePercent = Math.Min(normalized.LyricsLayoutScalePercent, maxScale);
         var maxFontSize = FindMaximumFontSize(normalized, constraints);
         var maxCoverSize = FindMaximumCoverSize(normalized, constraints);
-        var maxCoverGap = FindMaximumCoverGap(normalized, constraints);
-        var maxWindowWidth = Math.Clamp(
-            constraints.MaxWidth,
-            AppSettings.MinimumWindowWidth,
-            AppSettings.MaximumWindowWidth);
         return new TaskbarEmbeddingInputBounds(
-            constraints.MaxWidth >= AppSettings.MinimumWindowWidth,
+            true,
             constraints.MaxWidth,
             constraints.MaxHeight,
             maxScale,
             maxFontSize,
-            maxCoverSize,
-            maxCoverGap,
-            maxWindowWidth);
+            maxCoverSize);
     }
 
     private static LyricsLayoutMetrics CreateEmbeddedMetrics(AppSettings settings, double pixelsPerDip)
@@ -313,20 +290,16 @@ internal static class TaskbarEmbeddingLayoutPolicy
     {
         settings.FontSize = AppSettings.DefaultFontSize;
         settings.CoverSize = AppSettings.DefaultCoverSize;
-        settings.CoverGap = AppSettings.DefaultCoverGap;
         settings.CoverCornerRadius = AppSettings.DefaultCoverCornerRadius;
         settings.LyricsLayoutScalePercent = AppSettings.DefaultLyricsLayoutScalePercent;
-        settings.WindowWidth = AppSettings.DefaultWindowWidth;
     }
 
     private static void CopyLayoutValues(AppSettings source, AppSettings target)
     {
         target.FontSize = source.FontSize;
         target.CoverSize = source.CoverSize;
-        target.CoverGap = source.CoverGap;
         target.CoverCornerRadius = source.CoverCornerRadius;
         target.LyricsLayoutScalePercent = source.LyricsLayoutScalePercent;
-        target.WindowWidth = source.WindowWidth;
     }
 
     private static double FindMaximumScalePercent(
@@ -397,30 +370,6 @@ internal static class TaskbarEmbeddingLayoutPolicy
 
         return best;
     }
-
-    private static double FindMaximumCoverGap(
-        AppSettings settings,
-        TaskbarEmbeddingConstraints constraints)
-    {
-        var metrics = CreateEmbeddedMetrics(settings, 1);
-        var availableWidth = constraints.MaxWidth -
-            (2 * metrics.HostHorizontalPadding) -
-            (2 * metrics.LayoutHorizontalPadding) -
-            metrics.CoverSize;
-        var scale = metrics.ScalePercent / 100.0;
-        if (!double.IsFinite(availableWidth) || availableWidth <= 0 || scale <= 0)
-        {
-            return 0;
-        }
-
-        return Math.Clamp(
-            availableWidth / scale,
-            AppSettings.CoverGapMin,
-            AppSettings.CoverGapMax);
-    }
-
-    private static double FindSafeWindowWidth(double maxWidth) =>
-        AppSettings.ClampEffectiveWindowWidth(AppSettings.DefaultWindowWidth, maxWidth);
 
     private static bool HasOnlySidebars(TaskbarEmbeddingConstraints constraints) =>
         constraints.Displays.Count > 0 && constraints.Displays.All(display => display.IsVertical);

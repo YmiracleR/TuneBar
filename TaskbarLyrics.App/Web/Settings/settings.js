@@ -1094,13 +1094,6 @@
       status.dataset.state = spectrumCaptureState.state || (granted ? "waiting" : "notGranted");
       $("#retrySpectrumAudioAccessButton").hidden = !captureBlocked;
       $("#revokeSpectrumAudioAccessButton").hidden = !granted;
-      const tuningAvailable = granted && modeEnabled;
-      $("#spectrumTuningButton").disabled = !tuningAvailable;
-      $("#spectrumTuningDescription").textContent = tuningAvailable
-        ? window.taskbarLyricsI18n.t("UI_OpenSlidersToAdjustSpectrumParametersLiveChangesSave")
-        : granted
-          ? window.taskbarLyricsI18n.t("UI_ChooseASpectrumModeOtherThanOffOnThe")
-          : window.taskbarLyricsI18n.t("UI_EnableTheSpectrumAndAllowSystemAudioCaptureOn");
     }
 
     function fallbackLabels() {
@@ -2088,7 +2081,7 @@
       }
       if (key === "lyricsFallback") state.spectrumDisplayMode = fallbackSpectrumMode(value);
       if (key === "coverCornerRadius") state.coverCornerRadius = Math.min(state.coverCornerRadius, state.coverSize / 2);
-      syncColorMode(); applyDependencies(); syncLayoutBounds(); syncWindowBounds(); updateOutputs(); syncControls(); renderSpectrumAudioAccess(); renderFallbackRules();
+      syncColorMode(); applyDependencies(); syncLayoutBounds(); syncWindowBounds(); updateOutputs(); syncControls();
       return previousCornerRadius;
     }
 
@@ -2112,7 +2105,7 @@
       const liveRangeValue = liveRangeValues.get(key);
       const previousCornerRadius = applySettingLocally(key, value);
       if (liveRangeValue) {
-        if (["lyricsLayoutScalePercent", "coverGap", "coverCornerRadius"].includes(key)) {
+        if (["lyricsLayoutScalePercent", "coverCornerRadius"].includes(key)) {
           const committedRangeValue = { value: state[key], editing: false };
           liveRangeValues.set(key, committedRangeValue);
           setTimeout(() => {
@@ -2134,6 +2127,7 @@
         bridge.post({ type: "update", key: "coverCornerRadius", value: state.coverCornerRadius });
       }
       markSaved();
+      renderFallbackRules();
     }
 
     function commitCoverDisplay(value) {
@@ -2547,7 +2541,6 @@
       state.lyricsLayoutScalePercent = Math.min(300, Math.max(25, Number(state.lyricsLayoutScalePercent) || 100));
       state.fontSize = Math.min(96, Math.max(6, Number(state.fontSize) || 14));
       state.coverSize = Math.min(200, Math.max(12, Number(state.coverSize) || 34));
-      state.coverGap = Math.min(240, Math.max(0, Number(state.coverGap) || 0));
       state.coverCornerRadius = Math.min(
         Math.max(0, Number(state.coverCornerRadius) || 0),
         state.coverSize / 2);
@@ -2555,7 +2548,6 @@
     }
 
     function syncWindowBounds() {
-      state.windowWidth = Math.min(1400, Math.max(100, Number(state.windowWidth) || 420));
       const embedded = state.useFloatingWindow === false;
       const limitOr = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
       const bound = (key, min, max) => {
@@ -2579,14 +2571,8 @@
         "coverSize",
         12,
         embedded ? limitOr(state.taskbarMaxCoverSize, 200) : 200);
-      bound(
-        "coverGap",
-        0,
-        embedded ? limitOr(state.taskbarMaxCoverGap, 240) : 240);
-      bound(
-        "windowWidth",
-        100,
-        embedded ? limitOr(state.taskbarMaxWindowWidth, 1400) : 1400);
+      state.windowWidth = limitOr(state.windowWidth, 420);
+      bound("windowWidth", 400, 1000);
       state.coverCornerRadius = Math.min(
         Math.max(0, Number(state.coverCornerRadius) || 0),
         state.coverSize / 2);
@@ -2611,11 +2597,6 @@
 
     function updateOutputs() {
       if ($("[data-floating-width]")) $("[data-floating-width]").textContent = `${formatLayoutMetric(state.floatingWindowWidth)} px`;
-      const appearanceSummary = $("[data-embedded-appearance-summary]");
-      if (appearanceSummary) {
-        appearanceSummary.textContent = window.taskbarLyricsI18n.format("UI_BackgroundBorder", state.showBackground ? window.taskbarLyricsI18n.t("UI_On_15") : window.taskbarLyricsI18n.t("UI_Close"), state.showBorder ? window.taskbarLyricsI18n.t("UI_On_15") : window.taskbarLyricsI18n.t("UI_Close"));
-        appearanceSummary.title = appearanceSummary.textContent;
-      }
       if ($("[data-floating-scale]")) $("[data-floating-scale]").textContent = `${formatLayoutMetric(state.floatingLyricsLayoutScalePercent)}%`;
       if ($("[data-effective-font-size]")) {
         const showCover = state.showCover !== false;
@@ -2623,8 +2604,6 @@
         $("[data-effective-cover-size]").textContent = showCover
           ? `${formatLayoutMetric(state.effectiveCoverSize)} px`
           : window.taskbarLyricsI18n.t("UI_Hidden");
-        $("[data-effective-cover-gap]").textContent = `${formatLayoutMetric(state.effectiveCoverGap)} px`;
-        $("[data-effective-cover-gap-item]").hidden = !showCover;
       }
     }
 
@@ -2648,7 +2627,7 @@
 
     function updateLayoutPreview(payload = {}) {
       if (!state) return;
-      ["scalePercent", "floatingLyricsLayoutScalePercent", "floatingWindowWidth", "fontSize", "coverSize", "coverGap", "coverCornerRadius", "effectiveFontSize", "effectiveCoverSize", "effectiveCoverGap", "effectiveCoverCornerRadius", "effectiveWindowWidth"].forEach(key => {
+      ["scalePercent", "floatingLyricsLayoutScalePercent", "floatingWindowWidth", "fontSize", "coverSize", "coverCornerRadius", "effectiveFontSize", "effectiveCoverSize", "effectiveCoverCornerRadius", "effectiveWindowWidth"].forEach(key => {
         const value = Number(payload[key]);
         if (!Number.isFinite(value)) return;
         const stateKey = key === "scalePercent" ? "lyricsLayoutScalePercent" : key;
@@ -2659,7 +2638,7 @@
         }
         state[stateKey] = value;
       });
-      ["taskbarEmbeddingAvailable", "taskbarMaxWidth", "taskbarMaxHeight", "taskbarMaxScalePercent", "taskbarMaxFontSize", "taskbarMaxCoverSize", "taskbarMaxCoverGap", "taskbarMaxWindowWidth"].forEach(key => {
+      ["taskbarEmbeddingAvailable", "taskbarMaxWidth", "taskbarMaxHeight", "taskbarMaxScalePercent", "taskbarMaxFontSize", "taskbarMaxCoverSize"].forEach(key => {
         if (Object.prototype.hasOwnProperty.call(payload, key)) state[key] = payload[key];
       });
       syncLayoutBounds();
@@ -2672,7 +2651,7 @@
       if (announceNextLayoutPreview) {
         const coverAnnouncement = state.showCover === false
           ? window.taskbarLyricsI18n.t("UI_CoverArtHidden")
-          : window.taskbarLyricsI18n.format("UI_CoverPxSpacingPx", formatLayoutMetric(state.effectiveCoverSize), formatLayoutMetric(state.effectiveCoverGap));
+          : window.taskbarLyricsI18n.format("UI_CoverSizePx", formatLayoutMetric(state.effectiveCoverSize));
         $("#layoutScaleAnnouncement").textContent = window.taskbarLyricsI18n.format("UI_LyricScaleSetToEffectiveFontSizePx", formatLayoutMetric(state.lyricsLayoutScalePercent), formatLayoutMetric(state.effectiveFontSize), coverAnnouncement);
         announceNextLayoutPreview = false;
       }

@@ -149,37 +149,18 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
     private DisplayMonitor? _positionDisplay;
     private string? _lastSpaceDiagnostic;
 
-    // Windows 11 native two-phase taskbar Cubic-Out glide + anti-bounce close lock
-    private const double GlideDurationSeconds = 0.215;
-    private const double ShellCloseShrinkHoldSeconds = 0.115;
+    private const double ShellEventCoalesceMilliseconds = 45;
     private const double GlideMaxAnimatedDistancePixels = 900.0;
-    private int _shellBurstRemainingSteps;
-    private long _lastShellDestroyTick;
-    private long _closeGuardUntilTick;
+    private double? _shellChangeAt;
+    private bool _shellClosing;
+    private double _shellBurstUntil;
+    private double _closeGuardUntil;
     private int _closeGuardOriginPrimary;
     private int _closeGuardTargetPrimary;
     private bool _closeGuardVertical;
     private bool _hasCommittedPosition;
-    private bool _isGliding;
-    private long _glideStartTimestamp;
-    private double _glideDelaySeconds;
-    private double _glideDurationSeconds;
-    private double _glideStartLeft;
-    private double _glideStartTop;
-    private double _glideStartWidth;
-    private double _glideStartHeight;
-    private double _glideCurrentLeft;
-    private double _glideCurrentTop;
-    private double _glideCurrentWidth;
-    private double _glideCurrentHeight;
-    private int _glideTargetLeft;
-    private int _glideTargetTop;
-    private int _glideTargetWidth;
-    private int _glideTargetHeight;
-    private int _glideLastCommittedLeft;
-    private int _glideLastCommittedTop;
-    private int _glideLastCommittedWidth;
-    private int _glideLastCommittedHeight;
+    private TaskbarGlide? _glide;
+    private Rect _glideLastCommitted;
 
     public EmbeddedTaskbarAnchor() : this(new TaskbarOccupiedSpaceProvider()) { }
 
@@ -294,8 +275,9 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         _attachedDisplayTarget = null;
         _hiddenByFullscreen = false;
         _hasCommittedPosition = false;
-        _closeGuardUntilTick = 0;
-        _lastShellDestroyTick = 0;
+        _closeGuardUntil = 0;
+        _shellChangeAt = null;
+        _shellBurstUntil = 0;
     }
 
     public void Dispose()
@@ -351,7 +333,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
     private void OnSpaceRefreshTick(object? sender, EventArgs e) => RefreshAvailableSpace();
 
     // The reader publishes from a worker. Apply fresh geometry on the owning
-    // dispatcher instead of keeping it unused until the next 500 ms timer tick.
+    // dispatcher instead of keeping it unused until the next periodic refresh.
     private void OnSnapshotAvailable(object? sender, EventArgs e)
     {
         var dispatcher = Volatile.Read(ref _positionWindow)?.Dispatcher;
@@ -364,31 +346,27 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         }));
     }
 
-    internal void NotifyShellWindowChanged(bool isWindowDestroyed)
+    internal void NotifyShellWindowChanged(bool isWindowDestroyed, double now)
     {
-        if (_disposed || _windowHandle == IntPtr.Zero || _parentHandle == IntPtr.Zero)
+        if (_disposed || !IsAttached || _positionSettings?.TaskbarAvoidanceEnabled != true)
         {
             return;
         }
 
-        if (isWindowDestroyed)
+        _shellBurstUntil = now + TaskbarOccupiedSpaceProvider.ShellBurstMilliseconds;
+        if (_shellChangeAt is not { } previous || now - previous >= ShellEventCoalesceMilliseconds ||
+            _shellClosing != isWindowDestroyed)
         {
-            _lastShellDestroyTick = Environment.TickCount64;
-        }
-        else
-        {
-            // A new window opened: cancel any close-left anti-bounce guard so we yield right immediately
-            _closeGuardUntilTick = 0;
-            _lastShellDestroyTick = 0;
+            _shellChangeAt = now;
+            _shellClosing = isWindowDestroyed;
+            if (!isWindowDestroyed) _closeGuardUntil = 0;
+            _occupiedSpace.NotifyShellWindowChange(isWindowDestroyed);
+            RefreshAvailableSpace();
         }
 
-        _occupiedSpace.NotifyShellWindowChange(isWindowDestroyed);
-        _shellBurstRemainingSteps = 4;
-        RefreshAvailableSpace();
         if (_eventRefreshTimer is not null)
         {
-            _eventRefreshTimer.Interval = TimeSpan.FromMilliseconds(40);
-            _eventRefreshTimer.Stop();
+            _eventRefreshTimer.Interval = TimeSpan.FromMilliseconds(20);
             _eventRefreshTimer.Start();
         }
     }
@@ -405,25 +383,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
 
     private void OnEventRefreshTick(object? sender, EventArgs e)
     {
-        if (_shellBurstRemainingSteps > 0)
-        {
-            _shellBurstRemainingSteps--;
-            if (_eventRefreshTimer is not null)
-            {
-                _eventRefreshTimer.Interval = _shellBurstRemainingSteps switch
-                {
-                    3 => TimeSpan.FromMilliseconds(45),
-                    2 => TimeSpan.FromMilliseconds(65),
-                    1 => TimeSpan.FromMilliseconds(95),
-                    _ => TimeSpan.FromMilliseconds(45)
-                };
-            }
-            if (_shellBurstRemainingSteps == 0)
-            {
-                _eventRefreshTimer?.Stop();
-            }
-        }
-        else
+        if (AnimationClockMilliseconds >= _shellBurstUntil)
         {
             _eventRefreshTimer?.Stop();
         }
@@ -433,6 +393,10 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
 
     internal void InvalidateTaskbarTarget()
     {
+        StopGlideAnimation();
+        _shellChangeAt = null;
+        _shellBurstUntil = 0;
+        _closeGuardUntil = 0;
         _changeObserver.Detach();
         _occupiedSpace.SetEventMonitoring(false);
         _occupiedSpace.Invalidate();
@@ -507,16 +471,6 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         }
         else ReportSpaceDiagnostic("AvoidanceDisabled");
 
-        if (window.Width != width)
-        {
-            window.Width = width;
-        }
-
-        if (window.Height != height)
-        {
-            window.Height = height;
-        }
-
         clientLeft = EmbeddedTaskbarLayoutCalculator.ClampHorizontalLeft(
             clientLeft,
             taskbarWidth,
@@ -535,6 +489,8 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
 
         if (!window.IsVisible && !_hiddenByFullscreen)
         {
+            window.Width = width;
+            window.Height = height;
             return true;
         }
 
@@ -572,29 +528,31 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         // final smaller coordinate (e.g. 327 DIP), then ~150ms later reports intermediate visual
         // slide coordinates (e.g. 368.5 -> 338.5 -> 330.5 -> 327). Lock onto the destination so
         // the lyrics widget never bounces right and left.
-        var nowTick = Environment.TickCount64;
+        var now = AnimationClockMilliseconds;
         var isVertical = taskbar.IsVertical;
         var candidatePrimary = isVertical ? screenTop : screenLeft;
-        var activeReferencePrimary = _isGliding
-            ? (isVertical ? _glideTargetTop : _glideTargetLeft)
+        var activeReferencePrimary = _glide is { } active
+            ? (isVertical ? active.Target.Top : active.Target.Left)
             : (isVertical ? currentScreenRect.Top : currentScreenRect.Left);
 
-        if (nowTick < _closeGuardUntilTick && _closeGuardVertical == isVertical)
+        if (now < _closeGuardUntil && _closeGuardVertical == isVertical)
         {
             if (candidatePrimary > _closeGuardOriginPrimary + 6)
             {
                 // Genuine expansion past pre-close origin (e.g. a new app opened): release guard
-                _closeGuardUntilTick = 0;
+                _closeGuardUntil = 0;
             }
             else if (candidatePrimary < _closeGuardTargetPrimary - 4)
             {
                 // Another app also closed: extend destination further left/up
                 _closeGuardTargetPrimary = candidatePrimary;
-                _closeGuardUntilTick = nowTick + 650;
+                _closeGuardUntil = now + 650;
             }
             else if (candidatePrimary > _closeGuardTargetPrimary)
             {
-                // Suppress transient intermediate XAML animation bounce-back reading!
+                // The sample can be part of the visual slide while the end
+                // position stays locked to the smaller final coordinate.
+                _glide?.ObserveClosingPosition(candidatePrimary, isVertical, now);
                 if (isVertical) screenTop = _closeGuardTargetPrimary;
                 else screenLeft = _closeGuardTargetPrimary;
             }
@@ -604,26 +562,15 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
             _closeGuardVertical = isVertical;
             _closeGuardOriginPrimary = isVertical ? currentScreenRect.Top : currentScreenRect.Left;
             _closeGuardTargetPrimary = candidatePrimary;
-            _closeGuardUntilTick = nowTick + 650;
+            _closeGuardUntil = now + 650;
         }
 
-        if (_isGliding &&
-            _glideTargetLeft == screenLeft &&
-            _glideTargetTop == screenTop &&
-            _glideTargetWidth == bounds.Width &&
-            _glideTargetHeight == bounds.Height)
+        var target = new Rect(screenLeft, screenTop, bounds.Width, bounds.Height);
+        if (_glide?.Target == target && !needsShow && SystemParameters.ClientAreaAnimation)
         {
-            if (needsShow || needsTopmostRaise)
+            if (needsTopmostRaise)
             {
-                uint raiseFlags = TaskbarNativeMethods.SWP_NOACTIVATE |
-                    TaskbarNativeMethods.SWP_NOMOVE |
-                    TaskbarNativeMethods.SWP_NOSIZE;
-                if (needsShow) raiseFlags |= 0x0040;
-                _ = TaskbarNativeMethods.SetWindowPos(
-                    hwnd,
-                    new IntPtr(-1) /* HWND_TOPMOST */,
-                    0, 0, 0, 0,
-                    raiseFlags);
+                RaiseWithoutMoving(hwnd);
             }
             return true;
         }
@@ -636,6 +583,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
 
         if (!needsBoundsUpdate && !needsShow && !needsTopmostRaise)
         {
+            StopGlideAnimation();
             _hasCommittedPosition = true;
             return true;
         }
@@ -651,20 +599,14 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
             deltaDistance > 1 &&
             deltaDistance <= GlideMaxAnimatedDistancePixels)
         {
-            var isClosingShift = (isVertical ? screenTop : screenLeft) < (isVertical ? currentScreenRect.Top : currentScreenRect.Left);
-            var recentDestroy = isClosingShift && !_isGliding && (nowTick - _lastShellDestroyTick) <= 180;
-            StartOrRetargetGlideAnimation(
-                currentScreenRect.Left,
-                currentScreenRect.Top,
-                currentWidth,
-                currentHeight,
-                screenLeft,
-                screenTop,
-                bounds.Width,
-                bounds.Height,
-                delaySeconds: recentDestroy ? ShellCloseShrinkHoldSeconds : 0.0,
-                durationSeconds: isClosingShift ? GlideDurationSeconds : 0.195,
-                needsTopmostRaise);
+            var closing = (isVertical ? screenTop : screenLeft) <
+                (isVertical ? currentScreenRect.Top : currentScreenRect.Left);
+            var shellEventAt = settings.TaskbarAvoidanceEnabled && _shellClosing == closing &&
+                (isVertical ? screenTop != currentScreenRect.Top : screenLeft != currentScreenRect.Left) &&
+                now < _shellBurstUntil ? _shellChangeAt : null;
+            StartOrRetargetGlideAnimation(new Rect(currentScreenRect.Left, currentScreenRect.Top, currentWidth, currentHeight),
+                target, now, shellEventAt, closing);
+            if (needsTopmostRaise) RaiseWithoutMoving(hwnd);
             return true;
         }
 
@@ -688,127 +630,75 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         return positioned;
     }
 
-    private void StartOrRetargetGlideAnimation(
-        int currentLeft,
-        int currentTop,
-        int currentWidth,
-        int currentHeight,
-        int targetLeft,
-        int targetTop,
-        int targetWidth,
-        int targetHeight,
-        double delaySeconds,
-        double durationSeconds,
-        bool needsTopmostRaise)
+    internal static double AnimationClockMilliseconds => Stopwatch.GetElapsedTime(0).TotalMilliseconds;
+
+    private void StartOrRetargetGlideAnimation(Rect current, Rect target, double now, double? shellEventAt, bool closing)
     {
-        if (!_isGliding)
+        if (_glide is { } active)
         {
-            _glideCurrentLeft = currentLeft;
-            _glideCurrentTop = currentTop;
-            _glideCurrentWidth = currentWidth;
-            _glideCurrentHeight = currentHeight;
-            _glideLastCommittedLeft = currentLeft;
-            _glideLastCommittedTop = currentTop;
-            _glideLastCommittedWidth = currentWidth;
-            _glideLastCommittedHeight = currentHeight;
-            _isGliding = true;
+            if (!shellEventAt.HasValue || active.ShellEventAt == shellEventAt)
+            {
+                active.Retarget(target, now);
+                return;
+            }
+        }
+        else
+        {
             CompositionTarget.Rendering += OnGlideRendering;
         }
 
-        _glideStartLeft = _glideCurrentLeft;
-        _glideStartTop = _glideCurrentTop;
-        _glideStartWidth = _glideCurrentWidth;
-        _glideStartHeight = _glideCurrentHeight;
-        _glideTargetLeft = targetLeft;
-        _glideTargetTop = targetTop;
-        _glideTargetWidth = targetWidth;
-        _glideTargetHeight = targetHeight;
-        _glideDelaySeconds = Math.Max(0, delaySeconds);
-        _glideDurationSeconds = Math.Max(0.08, durationSeconds);
-        _glideStartTimestamp = Stopwatch.GetTimestamp();
+        _glideLastCommitted = current;
+        _glide = new TaskbarGlide(current, target, now, shellEventAt, closing);
+    }
 
-        if (needsTopmostRaise && _windowHandle != IntPtr.Zero && IsWindow(_windowHandle))
-        {
-            _ = TaskbarNativeMethods.SetWindowPos(
-                _windowHandle,
-                new IntPtr(-1) /* HWND_TOPMOST */,
-                0, 0, 0, 0,
-                TaskbarNativeMethods.SWP_NOACTIVATE | TaskbarNativeMethods.SWP_NOMOVE | TaskbarNativeMethods.SWP_NOSIZE);
-        }
+    private static void RaiseWithoutMoving(IntPtr hwnd)
+    {
+        _ = TaskbarNativeMethods.SetWindowPos(hwnd, new IntPtr(-1) /* HWND_TOPMOST */, 0, 0, 0, 0,
+            TaskbarNativeMethods.SWP_NOACTIVATE | TaskbarNativeMethods.SWP_NOMOVE | TaskbarNativeMethods.SWP_NOSIZE);
     }
 
     private void StopGlideAnimation()
     {
-        if (!_isGliding)
-        {
-            return;
-        }
-
-        _isGliding = false;
+        if (_glide is null) return;
+        _glide = null;
         CompositionTarget.Rendering -= OnGlideRendering;
     }
 
     private void OnGlideRendering(object? sender, EventArgs e)
     {
-        if (_disposed || !_isGliding || _windowHandle == IntPtr.Zero || !IsWindow(_windowHandle) || _hiddenByFullscreen)
+        if (_disposed || _glide is not { } glide || _windowHandle == IntPtr.Zero ||
+            !IsWindow(_windowHandle) || _hiddenByFullscreen || _positionWindow?.IsVisible != true)
         {
             StopGlideAnimation();
             return;
         }
 
-        var elapsed = (Stopwatch.GetTimestamp() - _glideStartTimestamp) / (double)Stopwatch.Frequency;
-        if (elapsed < _glideDelaySeconds)
+        if (!SystemParameters.ClientAreaAnimation)
         {
+            StopGlideAnimation();
+            RefreshAvailableSpace();
             return;
         }
 
-        var activeElapsed = elapsed - _glideDelaySeconds;
-        var t = Math.Clamp(activeElapsed / _glideDurationSeconds, 0.0, 1.0);
-        // Windows 11 Fluent Cubic Ease-Out: 1 - (1 - t)^3
-        var inv = 1.0 - t;
-        var ease = 1.0 - (inv * inv * inv);
-
-        _glideCurrentLeft = _glideStartLeft + (_glideTargetLeft - _glideStartLeft) * ease;
-        _glideCurrentTop = _glideStartTop + (_glideTargetTop - _glideStartTop) * ease;
-        _glideCurrentWidth = _glideStartWidth + (_glideTargetWidth - _glideStartWidth) * ease;
-        _glideCurrentHeight = _glideStartHeight + (_glideTargetHeight - _glideStartHeight) * ease;
-
-        var settled = t >= 1.0;
-        var commitLeft = settled ? _glideTargetLeft : (int)Math.Round(_glideCurrentLeft);
-        var commitTop = settled ? _glideTargetTop : (int)Math.Round(_glideCurrentTop);
-        var commitWidth = Math.Max(1, settled ? _glideTargetWidth : (int)Math.Round(_glideCurrentWidth));
-        var commitHeight = Math.Max(1, settled ? _glideTargetHeight : (int)Math.Round(_glideCurrentHeight));
-
-        if (commitLeft != _glideLastCommittedLeft ||
-            commitTop != _glideLastCommittedTop ||
-            commitWidth != _glideLastCommittedWidth ||
-            commitHeight != _glideLastCommittedHeight)
+        var frame = glide.GetFrame(AnimationClockMilliseconds, out var settled);
+        var committed = new Rect(Math.Round(frame.Left), Math.Round(frame.Top),
+            Math.Max(1, Math.Round(frame.Width)), Math.Max(1, Math.Round(frame.Height)));
+        if (committed != _glideLastCommitted)
         {
             uint flags = TaskbarNativeMethods.SWP_NOACTIVATE | TaskbarNativeMethods.SWP_NOZORDER;
-            if (commitWidth == _glideLastCommittedWidth && commitHeight == _glideLastCommittedHeight)
+            if (committed.Size == _glideLastCommitted.Size)
             {
                 flags |= TaskbarNativeMethods.SWP_NOSIZE;
             }
 
-            _ = TaskbarNativeMethods.SetWindowPos(
-                _windowHandle,
-                IntPtr.Zero,
-                commitLeft,
-                commitTop,
-                commitWidth,
-                commitHeight,
-                flags);
-
-            _glideLastCommittedLeft = commitLeft;
-            _glideLastCommittedTop = commitTop;
-            _glideLastCommittedWidth = commitWidth;
-            _glideLastCommittedHeight = commitHeight;
+            if (TaskbarNativeMethods.SetWindowPos(_windowHandle, IntPtr.Zero, (int)committed.Left, (int)committed.Top,
+                (int)committed.Width, (int)committed.Height, flags))
+            {
+                _glideLastCommitted = committed;
+            }
         }
 
-        if (settled)
-        {
-            StopGlideAnimation();
-        }
+        if (settled) StopGlideAnimation();
     }
 
     private static bool IsBehindTaskbar(IntPtr overlayHwnd, IntPtr taskbarHwnd)

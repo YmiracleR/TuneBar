@@ -184,6 +184,70 @@ public sealed partial class TaskbarOccupiedSpaceProviderTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShellTransitionAcceptsAFullReadWhileGeometryNotificationsContinue(bool destroyed)
+    {
+        var clock = new ManualTimeProvider();
+        var entered = NewSignal();
+        var release = NewSignal();
+        var block = false;
+        using var provider = new TaskbarOccupiedSpaceProvider((_, _, token) =>
+        {
+            if (!block) return [new(100, 500)];
+            entered.TrySetResult(true);
+            release.Task.Wait(token);
+            return [new(300, 500)];
+        }, clock);
+        await WarmEventCache(provider, clock);
+        try
+        {
+            block = true;
+            provider.NotifyShellWindowChange(destroyed);
+            provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds);
+            await entered.Task.WaitAsync(WaitTimeout);
+            provider.NotifyChanged();
+            release.TrySetResult(true);
+            await provider.PendingRead.WaitAsync(WaitTimeout);
+
+            Assert.Equal(new[] { new TaskbarInterval(300, 500) },
+                provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds));
+        }
+        finally { release.TrySetResult(true); }
+    }
+
+    [Fact]
+    public async Task ReverseShellEventInvalidatesTheReadForThePreviousEvent()
+    {
+        var clock = new ManualTimeProvider();
+        var entered = NewSignal();
+        var release = NewSignal();
+        var reads = 0;
+        var prior = new TaskbarInterval(100, 500);
+        using var provider = new TaskbarOccupiedSpaceProvider((_, _, token) =>
+        {
+            if (Interlocked.Increment(ref reads) != 5) return [prior];
+            entered.TrySetResult(true);
+            release.Task.Wait(token);
+            return [new(300, 500)];
+        }, clock);
+        await WarmEventCache(provider, clock);
+        try
+        {
+            provider.NotifyShellWindowChange(isWindowDestroyed: true);
+            provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds);
+            await entered.Task.WaitAsync(WaitTimeout);
+            provider.NotifyShellWindowChange(isWindowDestroyed: false);
+            release.TrySetResult(true);
+            await provider.PendingRead.WaitAsync(WaitTimeout);
+
+            Assert.Equal(new[] { prior }, provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds));
+            await provider.PendingRead.WaitAsync(WaitTimeout);
+        }
+        finally { release.TrySetResult(true); }
+    }
+
     [Fact]
     public async Task RacingEventCanShrinkKnownSpaceButCannotRenewItsExpiry()
     {

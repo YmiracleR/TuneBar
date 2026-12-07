@@ -329,6 +329,7 @@ public partial class App : System.Windows.Application, IDisposable
     public void MarkLyricsHiddenByUser()
     {
         UserWantsLyricsVisible = false;
+        _lyricsWindowHost?.Hide();
     }
 
     public void MarkLyricsVisibleBySystem()

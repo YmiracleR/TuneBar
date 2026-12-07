@@ -21,11 +21,11 @@
             </ResourceDictionary.MergedDictionaries>
             <SolidColorBrush x:Key="PanelCardBackgroundBrush" Color="#F41B1E26" />
             <SolidColorBrush x:Key="PanelCardBorderBrush" Color="#38FFFFFF" />
-            <SolidColorBrush x:Key="AudioPopupBackgroundBrush" Color="#FA222631" />
-            <SolidColorBrush x:Key="AudioPopupBorderBrush" Color="#45FFFFFF" />
+            <SolidColorBrush x:Key="AudioPopupBackgroundBrush" Color="#FF202229" />
+            <SolidColorBrush x:Key="AudioControlBackgroundBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="AudioControlBorderBrush" Color="#22FFFFFF" />
             <SolidColorBrush x:Key="AudioRowHoverBrush" Color="#26FFFFFF" />
-            <SolidColorBrush x:Key="AudioRowSelectedBrush" Color="#1A38BDF8" />
-            <SolidColorBrush x:Key="AudioAccentCheckBrush" Color="#38BDF8" />
+            <SolidColorBrush x:Key="AudioRowSelectedBrush" Color="#20FFFFFF" />
 
             <Style x:Key="AudioDeviceOptionButtonStyle" TargetType="Button">
                 <Setter Property="Height" Value="34" />
@@ -84,7 +84,7 @@
                                     <Track.DecreaseRepeatButton>
                                         <RepeatButton Command="Slider.DecreaseLarge"
                                                       Style="{StaticResource VerticalVolumeTrackButtonStyle}"
-                                                      Background="{DynamicResource AudioAccentCheckBrush}" />
+                                                      Background="{DynamicResource PanelForeground}" />
                                     </Track.DecreaseRepeatButton>
                                     <Track.IncreaseRepeatButton>
                                         <RepeatButton Command="Slider.IncreaseLarge"
@@ -124,6 +124,16 @@
     </Window.Resources>
 
     <Grid x:Name="VisualRoot" Opacity="0">
+        <Canvas x:Name="Backdrop" IsHitTestVisible="False" Visibility="Collapsed">
+            <Canvas.Clip>
+                <RectangleGeometry x:Name="BackdropClip" RadiusX="12" RadiusY="12" />
+            </Canvas.Clip>
+            <Image x:Name="BackdropImage" Stretch="Fill">
+                <Image.Effect>
+                    <BlurEffect x:Name="BackdropBlur" RenderingBias="Performance" />
+                </Image.Effect>
+            </Image>
+        </Canvas>
         <Border x:Name="Surface"
                 CornerRadius="12"
                 Padding="13,12"
@@ -157,7 +167,7 @@
                             <TextBlock x:Name="CoverFallback"
                                        Text="♫"
                                        FontSize="24"
-                                       Foreground="{DynamicResource PanelSubtle}"
+                                       Foreground="#FFDCE4EF"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center" />
                             <Ellipse x:Name="CoverSurface" RenderOptions.BitmapScalingMode="HighQuality">
@@ -250,18 +260,18 @@
                                     </Canvas>
                                     <!-- Single Loop (单曲循环) -->
                                     <Canvas x:Name="LoopIconSingle" Visibility="Collapsed">
-                                        <Path Data="M17 2l4 4-4 4" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                                        <Path Data="M3 11V9a4 4 0 0 1 4-4h14" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                        <Path Data="M7 22l-4-4 4-4" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                                        <Path Data="M21 13v2a4 4 0 0 1-4 4H3" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                        <Path Data="M11 10.2l1.4-1.2v6" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                        <Path Data="M17 2l4 4-4 4" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                        <Path Data="M3 11V9a4 4 0 0 1 4-4h14" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                        <Path Data="M7 22l-4-4 4-4" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                        <Path Data="M21 13v2a4 4 0 0 1-4 4H3" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                        <Path Data="M11 10.2l1.4-1.2v6" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
                                     </Canvas>
                                     <!-- Shuffle (随机播放) -->
                                     <Canvas x:Name="LoopIconShuffle" Visibility="Collapsed">
-                                        <Path Data="M16 3h5v5" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                                        <Path Data="M4 20L21 3" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" />
-                                        <Path Data="M21 16v5h-5" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                                        <Path Data="M15 15l6 6M4 4l5 5" Stroke="{DynamicResource AudioAccentCheckBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" />
+                                        <Path Data="M16 3h5v5" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                        <Path Data="M4 20L21 3" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" />
+                                        <Path Data="M21 16v5h-5" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                        <Path Data="M15 15l6 6M4 4l5 5" Stroke="{DynamicResource PanelForeground}" StrokeThickness="2.2" StrokeStartLineCap="Round" />
                                     </Canvas>
                                     <!-- Sequence (顺序播放) -->
                                     <Canvas x:Name="LoopIconSequence" Visibility="Collapsed">
@@ -364,7 +374,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch"
                             Padding="8,0"
-                            Background="#12FFFFFF"
+                            Background="{DynamicResource AudioControlBackgroundBrush}"
                             BorderThickness="0"
                             Cursor="Hand"
                             FocusVisualStyle="{x:Null}"
@@ -374,7 +384,7 @@
                                 <Border x:Name="SelectorBorder"
                                         CornerRadius="6"
                                         Background="{TemplateBinding Background}"
-                                        BorderBrush="#22FFFFFF"
+                                        BorderBrush="{DynamicResource AudioControlBorderBrush}"
                                         BorderThickness="1"
                                         Padding="{TemplateBinding Padding}">
                                     <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
@@ -382,7 +392,7 @@
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="SelectorBorder" Property="Background" Value="{DynamicResource AudioRowHoverBrush}" />
-                                        <Setter TargetName="SelectorBorder" Property="BorderBrush" Value="#40FFFFFF" />
+                                        <Setter TargetName="SelectorBorder" Property="BorderBrush" Value="{DynamicResource PanelCardBorderBrush}" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -450,7 +460,7 @@
                             Padding="0"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            Background="#12FFFFFF"
+                            Background="{DynamicResource AudioControlBackgroundBrush}"
                             BorderThickness="0"
                             Cursor="Hand"
                             FocusVisualStyle="{x:Null}"
@@ -464,14 +474,14 @@
                                 <Border x:Name="VolBtnBorder"
                                         CornerRadius="6"
                                         Background="{TemplateBinding Background}"
-                                        BorderBrush="#22FFFFFF"
+                                        BorderBrush="{DynamicResource AudioControlBorderBrush}"
                                         BorderThickness="1">
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="VolBtnBorder" Property="Background" Value="{DynamicResource AudioRowHoverBrush}" />
-                                        <Setter TargetName="VolBtnBorder" Property="BorderBrush" Value="#40FFFFFF" />
+                                        <Setter TargetName="VolBtnBorder" Property="BorderBrush" Value="{DynamicResource PanelCardBorderBrush}" />
                                     </Trigger>
                                     <Trigger Property="IsEnabled" Value="False">
                                         <Setter Property="Opacity" Value="0.45" />
@@ -522,7 +532,7 @@
                     CornerRadius="10"
                     Padding="5"
                     Background="{DynamicResource AudioPopupBackgroundBrush}"
-                    BorderBrush="{DynamicResource AudioPopupBorderBrush}"
+                    BorderBrush="{DynamicResource PanelCardBorderBrush}"
                     BorderThickness="1">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="AudioDeviceItemsPanel" />
@@ -543,7 +553,7 @@
                     CornerRadius="10"
                     Padding="6,10"
                     Background="{DynamicResource AudioPopupBackgroundBrush}"
-                    BorderBrush="{DynamicResource AudioPopupBorderBrush}"
+                    BorderBrush="{DynamicResource PanelCardBorderBrush}"
                     BorderThickness="1"
                     MouseEnter="OnAppVolumePopupMouseEnter"
                     MouseLeave="OnAppVolumePopupMouseLeave"

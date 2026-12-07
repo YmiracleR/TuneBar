@@ -48,7 +48,7 @@ $restartScriptPath = Join-Path $PSScriptRoot 'restart-app.ps1'
 $restartScriptSource = Get-Content -Raw -LiteralPath $restartScriptPath
 
 # Dot-sourcing must define helpers only; the restart script's guard prevents
-# this test from touching any real TaskbarLyrics.App process.
+# this test from touching any real BarTune process.
 . $restartScriptPath
 
 Assert-Condition ($restartScriptSource -match '\[switch\]\$StopOnly') 'The -StopOnly switch is missing.'
@@ -132,11 +132,11 @@ $failureDetails = Get-LauncherFailureDetails `
 Assert-Condition ($failureDetails -match 'simulated launcher failure') 'Launcher failure details omitted standard error.'
 Assert-Condition ($failureDetails -match [regex]::Escape($failureErrorPath)) 'Launcher failure details omitted the log path.'
 
-$exactProcess = [pscustomobject]@{ ProcessName = 'TaskbarLyrics.App'; Id = 101 }
-$secondExactProcess = [pscustomobject]@{ ProcessName = 'TaskbarLyrics.App'; Id = 102 }
-$otherProcess = [pscustomobject]@{ ProcessName = 'TaskbarLyrics.Helper'; Id = 103 }
+$exactProcess = [pscustomobject]@{ ProcessName = 'BarTune'; Id = 101 }
+$secondExactProcess = [pscustomobject]@{ ProcessName = 'BarTune'; Id = 102 }
+$otherProcess = [pscustomobject]@{ ProcessName = 'TaskbarLyrics.App'; Id = 103 }
 $selectedProcesses = @(Select-TaskbarLyricsProcesses -Processes @($exactProcess, $otherProcess, $secondExactProcess))
-Assert-Condition ($selectedProcesses.Count -eq 2) 'Process selection did not keep only exact TaskbarLyrics.App names.'
+Assert-Condition ($selectedProcesses.Count -eq 2) 'Process selection did not keep only exact BarTune names.'
 Assert-Condition (($selectedProcesses | ForEach-Object Id) -join ',' -eq '101,102') 'Process selection changed the explicit process order.'
 Assert-Condition (@(Select-TaskbarLyricsProcesses -Processes $null).Count -eq 0) 'Null process input was not handled safely.'
 

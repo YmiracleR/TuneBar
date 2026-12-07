@@ -73,16 +73,12 @@ internal readonly record struct AppSettingsChangeSet(
             current.EmbeddedPanelBlurAmount != next.EmbeddedPanelBlurAmount ||
             current.CoverPosition != next.CoverPosition ||
             current.CoverSize != next.CoverSize ||
-            current.CoverGap != next.CoverGap ||
             current.CoverCornerRadius != next.CoverCornerRadius ||
             current.GetLyricsLayoutScalePercent() != next.GetLyricsLayoutScalePercent() ||
             !string.Equals(current.FontFamily, next.FontFamily, StringComparison.Ordinal) ||
             !string.Equals(current.FontWeight, next.FontWeight, StringComparison.Ordinal) ||
             current.ForegroundColorMode != next.ForegroundColorMode ||
             !string.Equals(current.ForegroundColor, next.ForegroundColor, StringComparison.Ordinal) ||
-            current.ShowBackground != next.ShowBackground ||
-            current.BackgroundOpacity != next.BackgroundOpacity ||
-            current.ShowBorder != next.ShowBorder ||
             current.ShowTextShadow != next.ShowTextShadow ||
             current.LyricsTextAlignment != next.LyricsTextAlignment;
 
@@ -92,7 +88,6 @@ internal readonly record struct AppSettingsChangeSet(
             current.ShowCover != next.ShowCover ||
             current.CoverPosition != next.CoverPosition ||
             current.CoverSize != next.CoverSize ||
-            current.CoverGap != next.CoverGap ||
             current.CoverCornerRadius != next.CoverCornerRadius ||
             current.GetLyricsLayoutScalePercent() != next.GetLyricsLayoutScalePercent();
 

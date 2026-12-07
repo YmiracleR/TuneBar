@@ -15,6 +15,7 @@
         SnapsToDevicePixels="True"
         Background="Transparent">
     <Border x:Name="RootBorder"
+            Visibility="Collapsed"
             CornerRadius="8"
             Background="Transparent"
             BorderBrush="Transparent"

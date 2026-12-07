@@ -83,7 +83,7 @@ public sealed partial class TaskbarOccupiedSpaceProviderTests
         AssertIntervals(first, provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds));
         Assert.Equal(1, Volatile.Read(ref reads));
 
-        clock.Advance(TimeSpan.FromMilliseconds(499));
+        clock.Advance(TimeSpan.FromMilliseconds(159));
         AssertIntervals(first, provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds));
         Assert.Equal(1, Volatile.Read(ref reads));
 
@@ -93,7 +93,7 @@ public sealed partial class TaskbarOccupiedSpaceProviderTests
         Assert.Equal(2, Volatile.Read(ref reads));
         AssertIntervals(second, provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds));
 
-        clock.Advance(TimeSpan.FromMilliseconds(499));
+        clock.Advance(TimeSpan.FromMilliseconds(159));
         AssertIntervals(second, provider.GetOccupiedBounds(TaskbarHandle, TaskbarBounds));
         Assert.Equal(2, Volatile.Read(ref reads));
 

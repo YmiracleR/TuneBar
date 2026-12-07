@@ -561,12 +561,10 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             EmbeddedPanelTintOpacity = _settings.EmbeddedPanelTintOpacity,
             EmbeddedPanelBlurAmount = _settings.EmbeddedPanelBlurAmount,
             CoverSize = _settings.CoverSize,
-            CoverGap = _settings.CoverGap,
             CoverCornerRadius = _settings.CoverCornerRadius,
             LyricsLayoutScalePercent = _settings.LyricsLayoutScalePercent,
             EffectiveFontSize = layoutMetrics.FontSize,
             EffectiveCoverSize = layoutMetrics.CoverSize,
-            EffectiveCoverGap = layoutMetrics.CoverGap,
             EffectiveCoverCornerRadius = layoutMetrics.CoverCornerRadius,
             EffectiveWindowWidth = AppSettings.ClampEffectiveWindowWidth(
                 _settings.GetWindowWidth(),
@@ -575,9 +573,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             FontWeight = NormalizeFontWeight(_settings.FontWeight),
             ForegroundColorMode = _settings.ForegroundColorMode,
             ForegroundColor = _settings.ForegroundColor,
-            ShowBackground = _settings.ShowBackground,
-            BackgroundOpacity = _settings.BackgroundOpacity,
-            ShowBorder = _settings.ShowBorder,
             ShowTextShadow = _settings.ShowTextShadow,
             WindowWidth = _settings.WindowWidth,
             TaskbarAvoidanceEnabled = _settings.TaskbarAvoidanceEnabled,
@@ -590,8 +585,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             TaskbarMaxScalePercent = inputBounds.MaxScalePercent,
             TaskbarMaxFontSize = inputBounds.MaxFontSize,
             TaskbarMaxCoverSize = inputBounds.MaxCoverSize,
-            TaskbarMaxCoverGap = inputBounds.MaxCoverGap,
-            TaskbarMaxWindowWidth = inputBounds.MaxWindowWidth,
             TaskbarEmbeddingStatus = _taskbarEmbeddingStatus,
             LyricsDisplayMode = _settings.LyricsDisplayMode,
             SelectedDisplayIds = _settings.SelectedDisplayIds.ToList(),
@@ -644,13 +637,11 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             ["scalePercent"] = settings.LyricsLayoutScalePercent,
             ["fontSize"] = AppSettings.ClampFontSize(settings.FontSize),
             ["coverSize"] = AppSettings.ClampCoverSize(settings.CoverSize),
-            ["coverGap"] = AppSettings.ClampCoverGap(settings.CoverGap),
             ["coverCornerRadius"] = AppSettings.ClampCoverCornerRadius(
                 settings.CoverCornerRadius,
                 AppSettings.ClampCoverSize(settings.CoverSize)),
             ["effectiveFontSize"] = metrics.FontSize,
             ["effectiveCoverSize"] = metrics.CoverSize,
-            ["effectiveCoverGap"] = metrics.CoverGap,
             ["effectiveCoverCornerRadius"] = metrics.CoverCornerRadius,
             ["effectiveWindowWidth"] = AppSettings.ClampEffectiveWindowWidth(
                 settings.GetWindowWidth(),
@@ -672,8 +663,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         preview["taskbarMaxScalePercent"] = inputBounds.MaxScalePercent;
         preview["taskbarMaxFontSize"] = inputBounds.MaxFontSize;
         preview["taskbarMaxCoverSize"] = inputBounds.MaxCoverSize;
-        preview["taskbarMaxCoverGap"] = inputBounds.MaxCoverGap;
-        preview["taskbarMaxWindowWidth"] = inputBounds.MaxWindowWidth;
         return preview;
     }
 
@@ -798,12 +787,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
                     _settings.ToolWindowTheme = toolWindowTheme;
                 }
                 break;
-            case "showBackground":
-                _settings.ShowBackground = ReadBool(element, _settings.ShowBackground);
-                break;
-            case "showBorder":
-                _settings.ShowBorder = ReadBool(element, _settings.ShowBorder);
-                break;
             case "showTextShadow":
                 _settings.ShowTextShadow = ReadBool(element, _settings.ShowTextShadow);
                 break;
@@ -851,9 +834,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
                 _settings.CoverSize = AppSettings.ClampCoverSize(ReadDouble(element, _settings.CoverSize));
                 _settings.CoverCornerRadius = AppSettings.ClampCoverCornerRadius(_settings.CoverCornerRadius, _settings.CoverSize);
                 break;
-            case "coverGap":
-                _settings.CoverGap = AppSettings.ClampCoverGap(ReadDouble(element, _settings.CoverGap));
-                break;
             case "coverCornerRadius":
                 _settings.CoverCornerRadius = AppSettings.ClampCoverCornerRadius(ReadDouble(element, _settings.CoverCornerRadius), _settings.CoverSize);
                 break;
@@ -875,14 +855,8 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
                 _settings.ForegroundColorMode = ReadForegroundColorMode(element, _settings.ForegroundColorMode);
                 ApplyForegroundColorMode();
                 break;
-            case "backgroundOpacity":
-                _settings.BackgroundOpacity = Math.Clamp(ReadDouble(element, _settings.BackgroundOpacity), 0, 1);
-                break;
             case "windowWidth":
-                _settings.WindowWidth = Math.Clamp(
-                    ReadDouble(element, _settings.WindowWidth),
-                    AppSettings.MinimumWindowWidth,
-                    AppSettings.MaximumWindowWidth);
+                _settings.WindowWidth = AppSettings.CalculateEffectiveWindowWidth(ReadDouble(element, _settings.WindowWidth));
                 break;
             case "taskbarAvoidanceEnabled":
                 _settings.TaskbarAvoidanceEnabled = ReadBool(element, _settings.TaskbarAvoidanceEnabled);
@@ -936,7 +910,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             "singleLineLyrics" or
             "showCover" or
             "coverSize" or
-            "coverGap" or
             "coverCornerRadius" or
             "lyricsLayoutScalePercent" or
             "windowWidth" or
@@ -956,7 +929,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             "singleLineLyrics" or
             "fontSize" or
             "coverSize" or
-            "coverGap" or
             "coverCornerRadius" or
             "lyricsLayoutScalePercent" or
             "windowWidth" or
@@ -967,11 +939,9 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
     private static bool IsPreviewableSetting(string? key)
     {
         return key is
-            "backgroundOpacity" or
             "embeddedPanelBrightness" or
             "embeddedPanelTintOpacity" or
             "embeddedPanelBlurAmount" or
-            "coverGap" or
             "coverCornerRadius" or
             "lyricsLayoutScalePercent" or
             "windowWidth";
@@ -1232,16 +1202,12 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         target.EmbeddedPanelTintOpacity = source.EmbeddedPanelTintOpacity;
         target.EmbeddedPanelBlurAmount = source.EmbeddedPanelBlurAmount;
         target.CoverSize = source.CoverSize;
-        target.CoverGap = source.CoverGap;
         target.CoverCornerRadius = source.CoverCornerRadius;
         target.LyricsLayoutScalePercent = source.LyricsLayoutScalePercent;
         target.FontFamily = source.FontFamily;
         target.FontWeight = source.FontWeight;
         target.ForegroundColorMode = source.ForegroundColorMode;
         target.ForegroundColor = source.ForegroundColor;
-        target.ShowBackground = source.ShowBackground;
-        target.BackgroundOpacity = source.BackgroundOpacity;
-        target.ShowBorder = source.ShowBorder;
         target.ShowTextShadow = source.ShowTextShadow;
         target.WindowWidth = source.WindowWidth;
         target.HorizontalAnchor = source.HorizontalAnchor;
@@ -1318,21 +1284,16 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         public double EmbeddedPanelTintOpacity { get; set; }
         public double EmbeddedPanelBlurAmount { get; set; }
         public double CoverSize { get; set; }
-        public double CoverGap { get; set; }
         public double CoverCornerRadius { get; set; }
         public double LyricsLayoutScalePercent { get; set; }
         public double EffectiveFontSize { get; set; }
         public double EffectiveCoverSize { get; set; }
-        public double EffectiveCoverGap { get; set; }
         public double EffectiveCoverCornerRadius { get; set; }
         public double EffectiveWindowWidth { get; set; }
         public string FontFamily { get; set; } = "";
         public string FontWeight { get; set; } = "";
         public ForegroundColorMode ForegroundColorMode { get; set; }
         public string ForegroundColor { get; set; } = "";
-        public bool ShowBackground { get; set; }
-        public double BackgroundOpacity { get; set; }
-        public bool ShowBorder { get; set; }
         public bool ShowTextShadow { get; set; }
         public double WindowWidth { get; set; }
         public bool TaskbarAvoidanceEnabled { get; set; }
@@ -1345,8 +1306,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         public double TaskbarMaxScalePercent { get; set; }
         public double TaskbarMaxFontSize { get; set; }
         public double TaskbarMaxCoverSize { get; set; }
-        public double TaskbarMaxCoverGap { get; set; }
-        public double TaskbarMaxWindowWidth { get; set; }
         public string? TaskbarEmbeddingStatus { get; set; }
         public LyricsDisplayMode LyricsDisplayMode { get; set; }
         public List<string> SelectedDisplayIds { get; set; } = [];

@@ -1,10 +1,43 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Xunit;
 
 namespace TaskbarLyrics.App.Tests;
 
 public sealed class EmbeddedPanelMaterialSettingsTests
 {
+    [Fact]
+    public void MaterialSettingsUpdateTheNativePanelBackgroundAndBlur() => NativeTaskbarLyricsViewTriggerTests.RunSta(() =>
+    {
+        using var panel = new LyricsControlPanelWindow(_ => { }, _ => Task.FromResult(false));
+        panel.BackdropImage.Source = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr32, null, new byte[4], 4);
+
+        panel.ConfigureMaterial(brightness: 0.2, tintOpacity: 0.5, blurAmount: 12);
+        Assert.Equal(12, panel.BackdropBlur.Radius);
+        if (SystemParameters.HighContrast)
+        {
+            Assert.Equal(Visibility.Collapsed, panel.Backdrop.Visibility);
+            Assert.Equal(SystemColors.WindowBrush, panel.Surface.Background);
+            return;
+        }
+
+        Assert.Equal(Visibility.Visible, panel.Backdrop.Visibility);
+        Assert.Equal(Color.FromArgb(128, 51, 51, 51), Assert.IsType<SolidColorBrush>(panel.Surface.Background).Color);
+
+        panel.ConfigureMaterial(brightness: 0.8, tintOpacity: 0.25, blurAmount: 0);
+        Assert.Equal(0, panel.BackdropBlur.Radius);
+        Assert.Equal(Visibility.Collapsed, panel.Backdrop.Visibility);
+        Assert.Equal(Color.FromArgb(64, 204, 204, 204), Assert.IsType<SolidColorBrush>(panel.Surface.Background).Color);
+
+        panel.ConfigureMaterial(brightness: 1, tintOpacity: 1, blurAmount: 64);
+        Assert.Equal(64, panel.BackdropBlur.Radius);
+        Assert.Equal(Visibility.Collapsed, panel.Backdrop.Visibility);
+        Assert.Equal(Colors.White, Assert.IsType<SolidColorBrush>(panel.Surface.Background).Color);
+        Assert.Equal(Colors.Black, Assert.IsType<SolidColorBrush>(panel.Resources["PanelForeground"]).Color);
+    });
+
     [Theory]
     [InlineData(-1, 0, 0, 0)]
     [InlineData(80, 1, 1, 64)]
@@ -52,9 +85,9 @@ public sealed class EmbeddedPanelMaterialSettingsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void OnlyActiveTaskbarMaterialReappliesWithoutLayoutOrServiceChanges(bool floating)
+    public void TaskbarMaterialReappliesWithoutLayoutOrServiceChanges(bool legacyFloatingFlag)
     {
-        var current = new AppSettings { UseFloatingWindow = floating };
+        var current = new AppSettings { UseFloatingWindow = legacyFloatingFlag };
         for (var field = 0; field < 3; field++)
         {
             var next = current.Clone();
@@ -65,8 +98,8 @@ public sealed class EmbeddedPanelMaterialSettingsTests
                 case 2: next.EmbeddedPanelBlurAmount = 40; break;
             }
             var changes = AppSettingsChangeSet.Create(current, next);
-            Assert.Equal(!floating, changes.VisualStyleChanged);
-            Assert.Equal(!floating, changes.RequiresLyricsWindowApply);
+            Assert.True(changes.VisualStyleChanged);
+            Assert.True(changes.RequiresLyricsWindowApply);
             Assert.False(changes.LyricsLayoutChanged);
             Assert.False(changes.WindowLayoutChanged);
             Assert.False(changes.LyricSyncServiceChanged);

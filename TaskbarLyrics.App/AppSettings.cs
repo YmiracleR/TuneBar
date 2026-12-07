@@ -82,16 +82,16 @@ public sealed class AppSettings
     public const double ExtendedCoverSizeMin = 12;
     public const double ExtendedCoverSizeMax = 200;
     public const double DefaultCoverGap = 8;
-    public const double CoverGapMin = 0;
-    public const double CoverGapMax = 240;
     public const double DefaultCoverCornerRadius = 6;
     public const double DefaultLyricsLayoutScalePercent = 100;
     public const double MinimumLyricsLayoutScalePercent = 25;
     public const double MaximumLyricsLayoutScalePercent = 300;
 
     public const double DefaultWindowWidth = 420;
-    public const double MinimumWindowWidth = 100;
-    public const double MaximumWindowWidth = 1400;
+    public const double MinimumWindowWidth = 400;
+    public const double MaximumWindowWidth = 1000;
+    private const double MinimumFloatingWindowWidth = 100;
+    private const double MaximumFloatingWindowWidth = 1400;
 
     // The default presentation is embedded in the taskbar. Users can opt into
     // the unconstrained, top-level window through the settings page.
@@ -214,7 +214,6 @@ public sealed class AppSettings
 
     public double CoverSize { get; set; } = DefaultCoverSize;
 
-    public double CoverGap { get; set; } = DefaultCoverGap;
 
     public double CoverCornerRadius { get; set; } = DefaultCoverCornerRadius;
 
@@ -257,6 +256,7 @@ public sealed class AppSettings
     public const double DefaultEmbeddedPanelBrightness = 0.20;
     public const double DefaultEmbeddedPanelTintOpacity = 0.65;
     public const double DefaultEmbeddedPanelBlurAmount = 24;
+    internal const double MaxEmbeddedPanelBlurAmount = 64;
     public const double DefaultFloatingPanelBrightness = 0.25;
     public const double DefaultFloatingPanelTintOpacity = 0.55;
     public const double DefaultFloatingPanelBlurAmount = 32;
@@ -276,7 +276,7 @@ public sealed class AppSettings
     public double EmbeddedPanelBlurAmount
     {
         get;
-        set => field = double.IsFinite(value) ? Math.Clamp(value, 0, 64) : DefaultEmbeddedPanelBlurAmount;
+        set => field = double.IsFinite(value) ? Math.Clamp(value, 0, MaxEmbeddedPanelBlurAmount) : DefaultEmbeddedPanelBlurAmount;
     } = DefaultEmbeddedPanelBlurAmount;
 
     public double FloatingPanelBlurAmount
@@ -310,12 +310,6 @@ public sealed class AppSettings
     public ForegroundColorMode ForegroundColorMode { get; set; } = ForegroundColorMode.System;
 
     public string ForegroundColor { get; set; } = LightForegroundColor;
-
-    public bool ShowBackground { get; set; }
-
-    public double BackgroundOpacity { get; set; } = 0.55;
-
-    public bool ShowBorder { get; set; }
 
     public bool ShowTextShadow { get; set; }
 
@@ -549,9 +543,6 @@ public sealed class AppSettings
             TaskbarAvoidanceEnabled = defaults.TaskbarAvoidanceEnabled;
             XOffset = defaults.XOffset;
             YOffset = defaults.YOffset;
-            ShowBackground = defaults.ShowBackground;
-            BackgroundOpacity = defaults.BackgroundOpacity;
-            ShowBorder = defaults.ShowBorder;
         }
     }
 
@@ -559,7 +550,6 @@ public sealed class AppSettings
     {
         FontSize = DefaultFontSize;
         CoverSize = DefaultCoverSize;
-        CoverGap = DefaultCoverGap;
         CoverCornerRadius = DefaultCoverCornerRadius;
     }
 
@@ -567,7 +557,6 @@ public sealed class AppSettings
     {
         FontSize = ClampFontSize(FontSize);
         CoverSize = ClampCoverSize(CoverSize);
-        CoverGap = ClampCoverGap(CoverGap);
         CoverCornerRadius = ClampCoverCornerRadius(CoverCornerRadius, CoverSize);
         LyricsLayoutScalePercent = ClampLyricsLayoutScalePercent(LyricsLayoutScalePercent);
         FloatingLyricsLayoutScalePercent = ClampLyricsLayoutScalePercent(FloatingLyricsLayoutScalePercent);
@@ -608,10 +597,10 @@ public sealed class AppSettings
 
     public void NormalizeWindowLayout()
     {
-        WindowWidth = double.IsFinite(WindowWidth)
-            ? Math.Clamp(WindowWidth, MinimumWindowWidth, MaximumWindowWidth)
+        WindowWidth = CalculateEffectiveWindowWidth(WindowWidth);
+        FloatingWindowWidth = double.IsFinite(FloatingWindowWidth)
+            ? Math.Clamp(FloatingWindowWidth, MinimumFloatingWindowWidth, MaximumFloatingWindowWidth)
             : DefaultWindowWidth;
-        FloatingWindowWidth = CalculateEffectiveWindowWidth(FloatingWindowWidth);
         XOffset = double.IsFinite(XOffset)
             ? Math.Clamp(XOffset, MinimumWindowOffset, MaximumWindowOffset)
             : 0;
@@ -736,11 +725,6 @@ public sealed class AppSettings
     public static double ClampCoverSize(double value)
     {
         return Math.Clamp(value, ExtendedCoverSizeMin, ExtendedCoverSizeMax);
-    }
-
-    public static double ClampCoverGap(double value)
-    {
-        return Math.Clamp(value, CoverGapMin, CoverGapMax);
     }
 
     public static double ClampCoverCornerRadius(double value, double coverSize)

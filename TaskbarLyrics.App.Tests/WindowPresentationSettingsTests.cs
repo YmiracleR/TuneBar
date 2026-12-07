@@ -56,9 +56,6 @@ public sealed class WindowPresentationSettingsTests
             HorizontalAnchor = LyricsHorizontalAnchor.Right,
             XOffset = -42,
             YOffset = 2,
-            ShowBackground = true,
-            BackgroundOpacity = 0.8,
-            ShowBorder = true,
             FloatingPanelBlurAmount = 8,
             FloatingPanelBrightness = 0.2,
             FloatingPanelTintOpacity = 0.3,
@@ -67,7 +64,6 @@ public sealed class WindowPresentationSettingsTests
             EmbeddedPanelTintOpacity = 0.6,
             FontSize = 20,
             CoverSize = 44,
-            CoverGap = 12,
             CoverCornerRadius = 9,
             ShowCover = false,
             ShowTextShadow = true,
@@ -80,7 +76,7 @@ public sealed class WindowPresentationSettingsTests
             ? ["FloatingWindowWidth", "FloatingLyricsLayoutScalePercent", "EnableFloatingControlPanel", "ShowFloatingBackground", "ForceAlwaysOnTop", "FloatingWindowLayer",
                 "FloatingPanelBlurAmount", "FloatingPanelBrightness", "FloatingPanelTintOpacity"]
             : ["WindowWidth", "LyricsLayoutScalePercent", "EnableControlPanel", "HorizontalAnchor", "XOffset", "YOffset",
-                "ShowBackground", "BackgroundOpacity", "ShowBorder", "EmbeddedPanelBlurAmount", "EmbeddedPanelBrightness", "EmbeddedPanelTintOpacity"];
+                "EmbeddedPanelBlurAmount", "EmbeddedPanelBrightness", "EmbeddedPanelTintOpacity"];
         settings.ResetWindowPresentation(floating);
         foreach (var property in JsonSerializer.SerializeToElement(settings).EnumerateObject())
         {

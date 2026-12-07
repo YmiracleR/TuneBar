@@ -74,6 +74,8 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
     private string _lastPrimaryText = string.Empty;
     private double? _wordScanProgress;
     private Point? _coverMouseDownPoint;
+    private readonly RectangleGeometry _regionClip = new();
+    private int _regionAnimationVersion;
 
     public event Action<Rect, ControlPanelTriggerArea, ControlPanelActivation>? ControlPanelTriggered;
     public event Action<MediaHotkeyAction>? PlaybackActionRequested { add { _ = _disposed; } remove { _ = _disposed; } }
@@ -117,6 +119,10 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
         if (_disposed) return;
 
         _settings = settings.Clone();
+        CoverHost.Cursor = _settings.CanTriggerControlPanel(ControlPanelTriggerArea.Cover, ControlPanelActivation.Click)
+            ? System.Windows.Input.Cursors.Hand : null;
+        LyricsArea.Cursor = _settings.CanTriggerControlPanel(ControlPanelTriggerArea.Lyrics, ControlPanelActivation.Click)
+            ? System.Windows.Input.Cursors.Hand : null;
         _ = secondaryColor;
         _ = translationColor;
 
@@ -168,6 +174,12 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
         };
         PrimaryLineContainer.HorizontalAlignment = horizontalAlign;
         SecondaryLineText.HorizontalAlignment = horizontalAlign;
+        // Size the two lines together so line alignment does not add space between the text and cover.
+        LyricsLayer.HorizontalAlignment = !_settings.ShowCover || _settings.UseFloatingWindow
+            ? System.Windows.HorizontalAlignment.Stretch
+            : _settings.CoverPosition == CoverPosition.Right
+                ? System.Windows.HorizontalAlignment.Right
+                : System.Windows.HorizontalAlignment.Left;
 
         // Circular Vinyl Cover Sizing & Placement
         var coverDiameter = Math.Max(16, metrics.CoverSize);
@@ -217,43 +229,11 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
                 ? Color.FromArgb(56, 255, 255, 255)
                 : Color.FromArgb(46, 15, 23, 42));
         }
-        else if (!_settings.UseFloatingWindow && _settings.ShowBackground && _settings.BackgroundOpacity > 0.005)
-        {
-            var useLightSurfaceText = ResolveUseLightText();
-            var bgAlpha = (byte)Math.Clamp((int)Math.Round(_settings.BackgroundOpacity * 255), 2, 255);
-            var bgColor = useLightSurfaceText
-                ? Color.FromArgb(bgAlpha, 18, 20, 26)
-                : Color.FromArgb(bgAlpha, 246, 248, 251);
-            SurfaceBorder.Background = CreateFrozenBrush(bgColor);
-            if (_settings.ShowBorder)
-            {
-                SurfaceBorder.BorderThickness = new Thickness(1);
-                SurfaceBorder.BorderBrush = CreateFrozenBrush(useLightSurfaceText
-                    ? Color.FromArgb(50, 255, 255, 255)
-                    : Color.FromArgb(40, 0, 0, 0));
-            }
-            else
-            {
-                SurfaceBorder.BorderThickness = new Thickness(0);
-                SurfaceBorder.BorderBrush = Brushes.Transparent;
-            }
-        }
         else
         {
-            var useLightSurfaceText = ResolveUseLightText();
             SurfaceBorder.Background = CreateFrozenBrush(Color.FromArgb(1, 0, 0, 0));
-            if (!_settings.UseFloatingWindow && _settings.ShowBorder)
-            {
-                SurfaceBorder.BorderThickness = new Thickness(1);
-                SurfaceBorder.BorderBrush = CreateFrozenBrush(useLightSurfaceText
-                    ? Color.FromArgb(50, 255, 255, 255)
-                    : Color.FromArgb(40, 0, 0, 0));
-            }
-            else
-            {
-                SurfaceBorder.BorderThickness = new Thickness(0);
-                SurfaceBorder.BorderBrush = Brushes.Transparent;
-            }
+            SurfaceBorder.BorderThickness = new Thickness(0);
+            SurfaceBorder.BorderBrush = Brushes.Transparent;
         }
 
         SyncVinylRotation();
@@ -390,78 +370,119 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
     {
         if (_disposed) return;
 
+        var version = ++_regionAnimationVersion;
+        if (phase == LyricsRegionVisibilityPhase.Preparing)
+        {
+            // Wait for the new frame without jumping back to the fully hidden pose when reversing an exit.
+            ApplyRegionPose(version == 1 ? new RegionPose(0, 1, default, null) : ReadRegionPose());
+            return;
+        }
+
+        if (phase is LyricsRegionVisibilityPhase.Visible or LyricsRegionVisibilityPhase.Hidden)
+        {
+            ApplyRegionPose(new RegionPose(phase == LyricsRegionVisibilityPhase.Visible ? 1 : 0, 1, default, null));
+            return;
+        }
+
+        var entering = phase == LyricsRegionVisibilityPhase.Entering;
+        var settled = new RegionPose(entering ? 1 : 0, 1, default, null);
+        var size = SurfaceBorder.RenderSize;
+        if (!FloatingPanelAnimation.IsEnabled || !IsLoaded || !IsVisible || size.Width <= 0 || size.Height <= 0)
+        {
+            ApplyRegionPose(settled);
+            RegionVisibilityCompleted?.Invoke(generation, entering);
+            return;
+        }
+
+        var bounds = new Rect(size);
+        var collapsed = GetCollapsedRegionPose(bounds, edge);
+        var current = ReadRegionPose();
+        if (entering && current.Opacity <= 0) current = collapsed;
+        var target = entering ? settled : collapsed;
+        ApplyRegionPose(current with { Clip = current.Clip ?? bounds });
+
+        var duration = TimeSpan.FromMilliseconds(entering ? 250 : 167);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        DoubleAnimation Animate(double from, double to) => new(from, to, duration) { EasingFunction = ease };
+
+        _regionClip.BeginAnimation(RectangleGeometry.RectProperty,
+            new RectAnimation(current.Clip ?? bounds, target.Clip ?? bounds, duration) { EasingFunction = ease });
+        var scale = Animate(current.Scale, target.Scale);
+        RegionScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, scale);
+        RegionScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, scale);
+        RegionTranslateTransform.BeginAnimation(TranslateTransform.XProperty, Animate(current.Offset.X, target.Offset.X));
+        RegionTranslateTransform.BeginAnimation(TranslateTransform.YProperty, Animate(current.Offset.Y, target.Offset.Y));
+
+        var fade = new DoubleAnimation(current.Opacity, target.Opacity, duration)
+        {
+            EasingFunction = entering ? ease : new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (_disposed || version != _regionAnimationVersion) return;
+            ApplyRegionPose(settled);
+            RegionVisibilityCompleted?.Invoke(generation, entering);
+        };
+        SurfaceBorder.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private RegionPose GetCollapsedRegionPose(Rect bounds, string edge)
+    {
+        var vertical = edge is "left" or "right";
+        var length = vertical ? bounds.Height : bounds.Width;
+        var crossSize = vertical ? bounds.Width : bounds.Height;
+        var coverVisible = CoverHost.IsVisible && CoverHost.ActualWidth > 0 && CoverHost.ActualHeight > 0;
+        var buttonLength = Math.Min(length, coverVisible
+            ? (vertical ? CoverHost.ActualHeight : CoverHost.ActualWidth) + 4
+            : crossSize);
+        var anchor = vertical ? new Point(crossSize / 2, buttonLength / 2) : new Point(buttonLength / 2, crossSize / 2);
+        if (coverVisible)
+        {
+            anchor = CoverHost.TranslatePoint(new Point(CoverHost.ActualWidth / 2, CoverHost.ActualHeight / 2), SurfaceBorder);
+        }
+
+        SurfaceBorder.RenderTransformOrigin = new Point(
+            Math.Clamp(anchor.X / bounds.Width, 0, 1), Math.Clamp(anchor.Y / bounds.Height, 0, 1));
+        var start = Math.Clamp((vertical ? anchor.Y : anchor.X) - buttonLength / 2, 0, length - buttonLength);
+        var clip = vertical
+            ? new Rect(0, start, crossSize, buttonLength)
+            : new Rect(start, 0, buttonLength, crossSize);
+        var offset = Math.Clamp(crossSize * 0.18, 4, 10);
+        var translation = edge switch
+        {
+            "top" => new Vector(0, -offset),
+            "left" => new Vector(-offset, 0),
+            "right" => new Vector(offset, 0),
+            _ => new Vector(0, offset)
+        };
+        return new RegionPose(0, 0.86, translation, clip);
+    }
+
+    private RegionPose ReadRegionPose() => new(SurfaceBorder.Opacity, RegionScaleTransform.ScaleX,
+        new Vector(RegionTranslateTransform.X, RegionTranslateTransform.Y),
+        SurfaceBorder.Clip is null ? null : _regionClip.Rect);
+
+    private void ApplyRegionPose(RegionPose pose)
+    {
         SurfaceBorder.BeginAnimation(OpacityProperty, null);
         RegionScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         RegionScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         RegionTranslateTransform.BeginAnimation(TranslateTransform.XProperty, null);
         RegionTranslateTransform.BeginAnimation(TranslateTransform.YProperty, null);
-        RegionScaleTransform.ScaleX = 1;
-        RegionScaleTransform.ScaleY = 1;
-        RegionTranslateTransform.X = 0;
-        RegionTranslateTransform.Y = 0;
-
-        if (phase is LyricsRegionVisibilityPhase.Hidden or LyricsRegionVisibilityPhase.Preparing)
+        _regionClip.BeginAnimation(RectangleGeometry.RectProperty, null);
+        SurfaceBorder.Opacity = pose.Opacity;
+        RegionScaleTransform.ScaleX = RegionScaleTransform.ScaleY = pose.Scale;
+        RegionTranslateTransform.X = pose.Offset.X;
+        RegionTranslateTransform.Y = pose.Offset.Y;
+        if (pose.Clip is { } clip)
         {
-            SurfaceBorder.Opacity = 0;
-            return;
+            _regionClip.Rect = clip;
+            SurfaceBorder.Clip = _regionClip;
         }
-
-        if (phase == LyricsRegionVisibilityPhase.Visible)
-        {
-            SurfaceBorder.Opacity = 1;
-            return;
-        }
-
-        var entering = phase == LyricsRegionVisibilityPhase.Entering;
-        var (offsetX, offsetY) = edge switch
-        {
-            "top" => (0.0, -8.0),
-            "left" => (-10.0, 0.0),
-            "right" => (10.0, 0.0),
-            _ => (0.0, 8.0)
-        };
-
-        if (!SystemParameters.ClientAreaAnimation || !IsLoaded)
-        {
-            SurfaceBorder.Opacity = entering ? 1 : 0;
-            RegionVisibilityCompleted?.Invoke(generation, entering);
-            return;
-        }
-
-        var duration = TimeSpan.FromMilliseconds(175);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var fadeAnim = new DoubleAnimation(entering ? 0 : 1, entering ? 1 : 0, duration)
-        {
-            EasingFunction = ease
-        };
-        fadeAnim.Completed += (_, _) =>
-        {
-            if (!_disposed)
-            {
-                RegionVisibilityCompleted?.Invoke(generation, entering);
-            }
-        };
-
-        var scaleAnim = new DoubleAnimation(entering ? 0.88 : 1.0, entering ? 1.0 : 0.88, duration)
-        {
-            EasingFunction = ease
-        };
-        RegionScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim, HandoffBehavior.SnapshotAndReplace);
-        RegionScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim, HandoffBehavior.SnapshotAndReplace);
-
-        if (Math.Abs(offsetX) > 0.1)
-        {
-            var animX = new DoubleAnimation(entering ? offsetX : 0, entering ? 0 : offsetX, duration) { EasingFunction = ease };
-            RegionTranslateTransform.BeginAnimation(TranslateTransform.XProperty, animX, HandoffBehavior.SnapshotAndReplace);
-        }
-        else
-        {
-            var animY = new DoubleAnimation(entering ? offsetY : 0, entering ? 0 : offsetY, duration) { EasingFunction = ease };
-            RegionTranslateTransform.BeginAnimation(TranslateTransform.YProperty, animY, HandoffBehavior.SnapshotAndReplace);
-        }
-
-        SurfaceBorder.BeginAnimation(OpacityProperty, fadeAnim, HandoffBehavior.SnapshotAndReplace);
+        else SurfaceBorder.Clip = null;
     }
+
+    private readonly record struct RegionPose(double Opacity, double Scale, Vector Offset, Rect? Clip);
 
     public void SetControlPanelOpen(bool open)
     {
@@ -623,7 +644,7 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
 
         if (_settings.CanTriggerControlPanel(ControlPanelTriggerArea.Lyrics, ControlPanelActivation.Click))
         {
-            var bounds = NativeWindowInteraction.GetScreenBounds(ContentPane);
+            var bounds = NativeWindowInteraction.GetScreenBounds(LyricsArea);
             if (!bounds.IsEmpty)
             {
                 ControlPanelTriggered?.Invoke(bounds, ControlPanelTriggerArea.Lyrics, ControlPanelActivation.Click);
@@ -723,8 +744,7 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
                    settings.ForegroundColorMode is ForegroundColorMode.System or ForegroundColorMode.Background;
         }
 
-        return !settings.ShowBackground &&
-               settings.ForegroundColorMode == ForegroundColorMode.Background;
+        return settings.ForegroundColorMode == ForegroundColorMode.Background;
     }
 
     private bool ResolveUseLightText()

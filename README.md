@@ -20,6 +20,20 @@ dotnet build TaskbarLyrics.App/TaskbarLyrics.App.csproj -c Release
 
 构建产物位于 `TaskbarLyrics.App/bin/Release/net10.0-windows10.0.22621.0/BarTune.exe`。
 
+## 本地打包
+
+在仓库根目录运行以下命令生成 Windows x64 自包含 ZIP，解压后运行 `BarTune.exe`。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1 -Version 1.0.0
+```
+
+打包完成后，`publish` 目录会包含 `BarTune-1.0.0.zip` 和同名的解压目录，脚本会输出 ZIP 的 SHA-256 并将项目版本同步为指定版本。覆盖同版本的产物时加 `-Force`。
+
+本地试用时加 `-StartApp`，脚本会先退出当前 Windows 会话中的 BarTune，打包完成后启动新生成的便携版。
+
+需要 Windows 安装包时加 `-Installer`，并安装 Inno Setup 7。若编译器不在默认位置，可用 `-InnoSetupCompiler` 指定 `ISCC.exe` 的完整路径。安装包输出为 `publish/BarTune-1.0.0-Setup.exe`。设置窗口需要 WebView2 Runtime。
+
 ## 开源协议与致谢
 
 本项目基于 [MIT License](LICENSE) 开源。

@@ -6,27 +6,27 @@
 #endif
 
 [Setup]
-AppId={{356B8D81-F24F-470D-8D8D-51EE0736CF7A}
-AppName=TaskbarLyrics
+AppId={{57D2A16D-FF9A-4EA7-BF8D-9C2D4CE30C51}
+AppName=BarTune
 AppVersion={#AppVersion}
-AppPublisher=TaskbarLyrics
-AppPublisherURL=https://github.com/ANYNC/TaskbarLyrics
+AppPublisher=BarTune
+AppPublisherURL=https://github.com/YmiracleR/BarTune
 DefaultDirName={code:GetDefaultInstallDir}
 UsePreviousAppDir=yes
 AppendDefaultDirName=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
-MinVersion=10.0
+MinVersion=10.0.22000
 DisableDirPage=auto
 AlwaysShowDirOnReadyPage=yes
 DisableProgramGroupPage=yes
 CloseApplications=no
-UninstallDisplayIcon={app}\TaskbarLyrics.exe
+UninstallDisplayIcon={app}\BarTune.exe
 VersionInfoVersion={#AppVersion}
-SetupIconFile={#PayloadDir}\Assets\AppIcon\TaskbarLyrics.ico
+SetupIconFile={#PayloadDir}\Assets\AppIcon\BarTune.ico
 WizardStyle=modern dynamic windows11
-OutputBaseFilename=TaskbarLyrics-{#AppVersion}-Setup
+OutputBaseFilename=BarTune-{#AppVersion}-Setup
 Compression=lzma2
 SolidCompression=yes
 
@@ -36,27 +36,27 @@ Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "zhtw"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
 
 [CustomMessages]
-en.CloseTaskbarLyrics=Quit TaskbarLyrics from the notification area, or let its update finish, then try again.
-zhcn.CloseTaskbarLyrics=请从托盘退出 TaskbarLyrics，或等待应用内更新完成，然后重试。
-zhtw.CloseTaskbarLyrics=請從系統匣結束 TaskbarLyrics，或等待應用程式內更新完成，然後重試。
-en.ForceCloseTaskbarLyrics=Force TaskbarLyrics to close and continue installation?
-zhcn.ForceCloseTaskbarLyrics=是否强制关闭 TaskbarLyrics 并继续安装？
-zhtw.ForceCloseTaskbarLyrics=是否強制結束 TaskbarLyrics 並繼續安裝？
-en.NewerVersion=This folder already contains a newer version of TaskbarLyrics. Run the installer for that version or a later one.
-zhcn.NewerVersion=此目录中已有更新版本的 TaskbarLyrics。请使用该版本或更高版本的安装器。
-zhtw.NewerVersion=此資料夾中已有較新版本的 TaskbarLyrics。請使用該版本或更新版本的安裝程式。
-en.GetWebView2=Open the Microsoft download page for the required WebView2 Runtime
-zhcn.GetWebView2=打开微软下载页，获取运行所需的 WebView2 Runtime
-zhtw.GetWebView2=開啟 Microsoft 下載頁面，取得執行所需的 WebView2 Runtime
+en.CloseBarTune=Quit BarTune from the notification area, then try again.
+zhcn.CloseBarTune=请从系统托盘退出 BarTune，然后重试。
+zhtw.CloseBarTune=請從系統匣結束 BarTune，然後重試。
+en.ForceCloseBarTune=Force BarTune to close and continue installation?
+zhcn.ForceCloseBarTune=是否强制关闭 BarTune 并继续安装？
+zhtw.ForceCloseBarTune=是否強制結束 BarTune 並繼續安裝？
+en.NewerVersion=This folder already contains a newer version of BarTune. Run the installer for that version or a later one.
+zhcn.NewerVersion=此目录中已有更新版本的 BarTune。请使用该版本或更高版本的安装器。
+zhtw.NewerVersion=此資料夾中已有較新版本的 BarTune。請使用該版本或更新版本的安裝程式。
+en.GetWebView2=Open the Microsoft download page for the WebView2 Runtime used by Settings
+zhcn.GetWebView2=打开微软下载页，获取设置界面所需的 WebView2 Runtime
+zhtw.GetWebView2=開啟 Microsoft 下載頁面，取得設定介面所需的 WebView2 Runtime
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{userprograms}\TaskbarLyrics"; Filename: "{app}\TaskbarLyrics.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\BarTune"; Filename: "{app}\BarTune.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\TaskbarLyrics.exe"; Description: "{cm:LaunchProgram,TaskbarLyrics}"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent; Check: WebView2Installed
+Filename: "{app}\BarTune.exe"; Description: "{cm:LaunchProgram,BarTune}"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
 Filename: "https://developer.microsoft.com/microsoft-edge/webview2/#download-section"; Description: "{cm:GetWebView2}"; Flags: postinstall shellexec nowait skipifsilent; Check: not WebView2Installed
 
 [Code]
@@ -65,7 +65,7 @@ const
   ReadWriteAccess = $C0000000;
   OpenAlways = 4;
   NormalFile = $80;
-  InstallFolderName = 'TaskbarLyrics';
+  InstallFolderName = 'BarTune';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   WebView2RuntimeKey = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
 
@@ -125,10 +125,10 @@ begin
   if InstanceLock <> 0 then
     Exit;
 
-  // Share the application and updater's per-user lock while replacing files.
-  Directory := ExpandConstant('{localappdata}\TaskbarLyrics');
+  // Share BarTune's per-user lock while replacing files.
+  Directory := ExpandConstant('{localappdata}\BarTune');
   if ForceDirectories(Directory) then
-    InstanceLock := CreateFileForLock(AddBackslash(Directory) + 'TaskbarLyrics.lock',
+    InstanceLock := CreateFileForLock(AddBackslash(Directory) + 'BarTune.lock',
       ReadWriteAccess, 0, 0, OpenAlways, NormalFile, 0);
 
   if InstanceLock = InvalidHandle then
@@ -146,7 +146,7 @@ begin
   if Result or WizardSilent then
     Exit;
 
-  if SuppressibleMsgBox(CustomMessage('ForceCloseTaskbarLyrics'), mbConfirmation,
+  if SuppressibleMsgBox(CustomMessage('ForceCloseBarTune'), mbConfirmation,
       MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
     Exit;
 
@@ -154,11 +154,11 @@ begin
     Exit;
 
   Arguments := '/F /FI "SESSION eq ' + IntToStr(SessionId) + '" /FI "USERNAME eq ' +
-    GetUserNameString + '" /IM TaskbarLyrics.exe /IM TaskbarLyrics.App.exe';
+    GetUserNameString + '" /IM BarTune.exe';
   if Exec(ExpandConstant('{sys}\taskkill.exe'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
-    Log('TaskbarLyrics termination exit code: ' + IntToStr(ExitCode));
+    Log('BarTune termination exit code: ' + IntToStr(ExitCode));
 
-  // Check the lock even if taskkill did not find one of the executable names.
+  // Check the lock even if taskkill did not find BarTune.exe.
   for Attempt := 1 to 20 do
   begin
     Result := AcquireInstanceLock;
@@ -183,8 +183,8 @@ var
 begin
   Result := '';
   if not AcquireInstallLock then
-    Result := CustomMessage('CloseTaskbarLyrics')
-  else if GetPackedVersion(ExpandConstant('{app}\TaskbarLyrics.exe'), InstalledVersion) and
+    Result := CustomMessage('CloseBarTune')
+  else if GetPackedVersion(ExpandConstant('{app}\BarTune.exe'), InstalledVersion) and
       GetPackedVersion(ExpandConstant('{srcexe}'), SetupVersion) and
       (ComparePackedVersion(InstalledVersion, SetupVersion) > 0) then
   begin
@@ -208,7 +208,7 @@ function InitializeUninstall: Boolean;
 begin
   Result := AcquireInstanceLock;
   if not Result then
-    SuppressibleMsgBox(CustomMessage('CloseTaskbarLyrics'), mbError, MB_OK, IDOK);
+    SuppressibleMsgBox(CustomMessage('CloseBarTune'), mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -217,10 +217,10 @@ var
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    InstalledCommand := '"' + ExpandConstant('{app}\TaskbarLyrics.exe') + '"';
-    if RegQueryStringValue(HKCU, RunKey, 'TaskbarLyrics', StartupCommand) and
+    InstalledCommand := '"' + ExpandConstant('{app}\BarTune.exe') + '"';
+    if RegQueryStringValue(HKCU, RunKey, 'BarTune', StartupCommand) and
         (CompareText(StartupCommand, InstalledCommand) = 0) then
-      RegDeleteValue(HKCU, RunKey, 'TaskbarLyrics');
+      RegDeleteValue(HKCU, RunKey, 'BarTune');
   end;
 end;
 

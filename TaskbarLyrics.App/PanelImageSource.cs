@@ -50,14 +50,32 @@ internal static class PanelImageSource
             var bytes = header.EndsWith(";base64", StringComparison.Ordinal)
                 ? Convert.FromBase64String(body) : Encoding.UTF8.GetBytes(Uri.UnescapeDataString(body));
             if (header.StartsWith("data:image/svg+xml", StringComparison.Ordinal)) return LoadPresetSvg(bytes);
-            using var stream = new MemoryStream(bytes);
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.StreamSource = stream; bitmap.EndInit(); bitmap.Freeze();
-            return bitmap;
+            try
+            {
+                return LoadBitmap(bytes, BitmapCreateOptions.None);
+            }
+            catch (IOException) when (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+            {
+                // Some player thumbnails contain an incomplete EXIF block.
+                // WPF can still decode the JPEG pixels without color metadata.
+                return LoadBitmap(bytes, BitmapCreateOptions.IgnoreColorProfile);
+            }
         }
         catch (Exception ex) when (ex is FormatException or NotSupportedException or ArgumentException or IOException or XmlException)
         { return null; }
+    }
+
+    private static BitmapImage LoadBitmap(byte[] bytes, BitmapCreateOptions options)
+    {
+        using var stream = new MemoryStream(bytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CreateOptions = options;
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
     }
 
     // The application's SVG presets consist only of filled paths. External XML resources are disabled.

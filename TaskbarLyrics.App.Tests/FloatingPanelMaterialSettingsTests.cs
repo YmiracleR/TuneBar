@@ -22,7 +22,6 @@ public sealed class FloatingPanelMaterialSettingsTests
         Assert.True(store.Save(settings));
         var loaded = store.Load();
         Assert.Equal(!expected, loaded.ShowFloatingBackground);
-        Assert.Equal(settings.ShowBackground, loaded.ShowBackground);
         Assert.Equal(settings.EnableFloatingControlPanel, loaded.EnableFloatingControlPanel);
     }
 

@@ -217,7 +217,7 @@ public sealed partial class FloatingPanelInputTests
                     {
                         Assert.Equal(display.Bounds.Top / dpi, source.Top);
                         Assert.Equal(position == CoverPosition.Right ? VerticalAlignment.Bottom : VerticalAlignment.Top, cover.VerticalAlignment);
-                        Assert.Equal(position == CoverPosition.Left ? cover.Height + settings.CoverGap : 0, lyrics.Margin.Top);
+                        Assert.Equal(position == CoverPosition.Left ? cover.Height + LyricsLayoutMetrics.Create(settings).CoverGap : 0, lyrics.Margin.Top);
                     }
                 }
             }

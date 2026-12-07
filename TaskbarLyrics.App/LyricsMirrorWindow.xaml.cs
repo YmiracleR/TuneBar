@@ -19,6 +19,7 @@ internal partial class LyricsMirrorWindow : Window, IDisposable
     private bool _isReady;
     private bool _isDisposed;
     private bool _isContentVisible = true;
+    private bool _presentationVisible = true;
     private readonly LyricsDisplayDiagnostics _displayDiagnostics;
 
     public LyricsMirrorWindow(
@@ -56,6 +57,9 @@ internal partial class LyricsMirrorWindow : Window, IDisposable
     internal DisplayMonitor DisplayMonitor => _displayMonitor;
     internal bool IsContentVisible => _isContentVisible && _isReady && _regionVisibility.IsInteractive;
     internal LyricsRegionVisibilityController RegionVisibility => _regionVisibility;
+
+    internal void NotifyShellWindowChanged(bool destroyed, double now) =>
+        _embeddedTaskbarAnchor.NotifyShellWindowChanged(destroyed, now);
 
     internal void RecordDisplayDiagnostics(string stage, bool capture = false)
     {
@@ -160,7 +164,24 @@ internal partial class LyricsMirrorWindow : Window, IDisposable
         }
 
         _isContentVisible = isVisible;
-        _regionVisibility.SetVisible(isVisible);
+        _regionVisibility.SetVisible(_presentationVisible && isVisible);
+    }
+
+    internal void ShowFromHost()
+    {
+        _presentationVisible = true;
+        _regionVisibility.SetVisible(_isContentVisible);
+        if (!IsVisible) Show();
+    }
+
+    internal async Task HideFromHostAsync()
+    {
+        _presentationVisible = false;
+        await _regionVisibility.HideAsync();
+        if (!_isDisposed && !_presentationVisible && _regionVisibility.Phase == LyricsRegionVisibilityPhase.Hidden && IsVisible)
+        {
+            Hide();
+        }
     }
 
     internal Rect GetCoverBounds()

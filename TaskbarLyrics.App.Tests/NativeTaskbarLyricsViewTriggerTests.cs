@@ -62,7 +62,10 @@ public sealed class NativeTaskbarLyricsViewTriggerTests
         host.Click(host.View.CurrentLineBaseText, 0.5, 0.5);
         AssertTrigger(host, !hover && lyricsTrigger ? LyricsClick : null);
         host.Click(host.View.LyricsArea, 0.9, 0.5);
-        AssertTrigger(host, !hover && lyricsTrigger ? LyricsClick : null);
+        AssertTrigger(host, !hover && lyricsTrigger ? LyricsClick : null,
+            !hover && lyricsTrigger ? ViewHost.Bounds(host.View.LyricsArea) : null);
+        host.Click(host.View.LyricsArea, -2 / host.View.LyricsArea.ActualWidth, 0.5);
+        AssertTrigger(host, null);
         host.Click(host.View.CoverHost, 0.5, 0.5);
         AssertTrigger(host, !hover && coverTrigger ? CoverClick : null);
     });
@@ -102,20 +105,110 @@ public sealed class NativeTaskbarLyricsViewTriggerTests
         AssertTrigger(host, LyricsHover, ViewHost.Bounds(host.View.LyricsArea));
     });
 
-    [Fact]
-    public void DisabledPanelIgnoresEveryTrigger() => RunSta(() =>
+    [Theory]
+    [InlineData(ControlPanelTriggerMethod.Click)]
+    [InlineData(ControlPanelTriggerMethod.Hover)]
+    public void DisabledPanelIgnoresEveryTrigger(ControlPanelTriggerMethod method) => RunSta(() =>
     {
         using var host = new ViewHost(new AppSettings
         {
             EnableControlPanel = false,
-            ControlPanelTriggerMethod = ControlPanelTriggerMethod.Hover,
+            ControlPanelTriggerMethod = method,
             ControlPanelTriggerLyrics = true
         });
         host.Hover(host.View.CoverHost, 0.5, 0.5);
         host.Hover(host.View.LyricsArea, 0.9, 0.5);
+        host.Click(host.View.CoverHost, 0.5, 0.5);
         host.Click(host.View.LyricsArea, 0.9, 0.5);
         AssertTrigger(host, null);
     });
+
+    [Theory]
+    [InlineData(CoverPosition.Left, LyricsTextAlignment.Right)]
+    [InlineData(CoverPosition.Left, LyricsTextAlignment.Center)]
+    [InlineData(CoverPosition.Right, LyricsTextAlignment.Left)]
+    public void ChangingTheTaskbarLengthKeepsTheDefaultGapEvenWhenTextIsAlignedAwayFromTheCover(
+        CoverPosition coverPosition, LyricsTextAlignment alignment) => RunSta(() =>
+    {
+        var settings = new AppSettings { CoverPosition = coverPosition, LyricsTextAlignment = alignment };
+        using var host = new ViewHost(settings);
+
+        double MeasureGap()
+        {
+            var cover = host.View.CoverHost.TransformToAncestor(host.View)
+                .TransformBounds(new Rect(host.View.CoverHost.RenderSize));
+            var line = host.View.CurrentLineBaseText.TransformToAncestor(host.View)
+                .TransformBounds(new Rect(host.View.CurrentLineBaseText.RenderSize));
+            return coverPosition == CoverPosition.Left ? line.Left - cover.Right : cover.Left - line.Right;
+        }
+
+        Assert.InRange(MeasureGap(), 7, 9);
+        settings.WindowWidth = 1000;
+        host.Window.Width = settings.WindowWidth;
+        host.View.ApplyStyle(settings, 1, HorizontalTaskbar, Colors.White, Colors.Gray, Colors.Gray);
+        host.Window.UpdateLayout();
+        Assert.InRange(MeasureGap(), 7, 9);
+        Assert.Equal(1000, host.Window.ActualWidth);
+    });
+
+    [Fact]
+    public void RegionRevealsFromTheCoverAndReversesFromItsCurrentOpacity() => RunSta(() =>
+    {
+        using var host = new ViewHost(new AppSettings { CoverPosition = CoverPosition.Right });
+        var view = host.View;
+        var completed = new List<(int Generation, bool Visible)>();
+        view.RegionVisibilityCompleted += (generation, visible) => completed.Add((generation, visible));
+        view.SetRegionVisibility(1, LyricsRegionVisibilityPhase.Preparing, "bottom");
+        Assert.Equal(0, view.SurfaceBorder.Opacity);
+        view.SetRegionVisibility(1, LyricsRegionVisibilityPhase.Entering, "bottom");
+
+        if (!FloatingPanelAnimation.IsEnabled)
+        {
+            Assert.Equal([(1, true)], completed);
+            Assert.Null(view.SurfaceBorder.Clip);
+            return;
+        }
+
+        var clip = Assert.IsType<RectangleGeometry>(view.SurfaceBorder.Clip);
+        Assert.InRange(clip.Rect.Width, view.CoverHost.ActualWidth, view.CoverHost.ActualWidth + 5);
+        Assert.True(clip.Rect.Left > view.SurfaceBorder.ActualWidth / 2);
+        Assert.True(view.RegionTranslateTransform.Y > 0);
+        PumpUntil(() => completed.Count == 1);
+        Assert.Null(view.SurfaceBorder.Clip);
+
+        view.SetRegionVisibility(2, LyricsRegionVisibilityPhase.Exiting, "bottom");
+        PumpUntil(() => view.SurfaceBorder.Opacity is > 0 and < 0.95);
+        var opacityDuringExit = view.SurfaceBorder.Opacity;
+        view.SetRegionVisibility(3, LyricsRegionVisibilityPhase.Preparing, "bottom");
+        Assert.InRange(view.SurfaceBorder.Opacity, opacityDuringExit - 0.03, opacityDuringExit + 0.03);
+        view.SetRegionVisibility(3, LyricsRegionVisibilityPhase.Entering, "bottom");
+        Assert.InRange(view.SurfaceBorder.Opacity, opacityDuringExit - 0.03, opacityDuringExit + 0.03);
+        PumpUntil(() => completed.Count == 2);
+
+        Assert.Equal([(1, true), (3, true)], completed);
+        Assert.Equal(1, view.SurfaceBorder.Opacity);
+        Assert.Null(view.SurfaceBorder.Clip);
+
+        view.SetRegionVisibility(4, LyricsRegionVisibilityPhase.Exiting, "bottom");
+        PumpUntil(() => completed.Count == 3);
+        Assert.Equal((4, false), completed[^1]);
+        Assert.Equal(0, view.SurfaceBorder.Opacity);
+    });
+
+    private static void PumpUntil(Func<bool> condition)
+    {
+        var deadline = Environment.TickCount64 + 3000;
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        timer.Tick += (_, _) =>
+        {
+            if (condition() || Environment.TickCount64 >= deadline) frame.Continue = false;
+        };
+        timer.Start();
+        try { Dispatcher.PushFrame(frame); }
+        finally { timer.Stop(); }
+        Assert.True(condition(), "The native animation did not reach the expected state.");
+    }
 
     private static void AssertTrigger(ViewHost host, ControlPanelTrigger? expected, Rect? expectedBounds = null)
     {
@@ -253,7 +346,7 @@ public sealed class NativeTaskbarLyricsViewTriggerTests
         private static extern IntPtr WindowFromPoint(NativePoint point);
     }
 
-    private static void RunSta(Action check)
+    internal static void RunSta(Action check)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
