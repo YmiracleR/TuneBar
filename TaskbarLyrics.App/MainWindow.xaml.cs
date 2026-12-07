@@ -411,7 +411,7 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
-        Log.Diagnostic("CONTROL_PANEL", "Primary cover/lyrics trigger received by NativeTaskbarLyricsView");
+        Log.Diagnostic("CONTROL_PANEL", $"Primary {area}/{activation} trigger received by NativeTaskbarLyricsView");
         ToggleControlPanelNear(boundsPx, _displayMonitor, SetPrimaryControlPanelOpen, this, area, activation);
     }
 

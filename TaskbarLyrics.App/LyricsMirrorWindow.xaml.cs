@@ -261,7 +261,7 @@ internal partial class LyricsMirrorWindow : Window, IDisposable
             return;
         }
 
-        Log.Diagnostic("CONTROL_PANEL", "Mirror cover/lyrics trigger received by NativeTaskbarLyricsView");
+        Log.Diagnostic("CONTROL_PANEL", $"Mirror {area}/{activation} trigger received by NativeTaskbarLyricsView");
         _onCoverClicked(this, boundsPx, DisplayMonitor, SetControlPanelOpen, area, activation);
     }
 

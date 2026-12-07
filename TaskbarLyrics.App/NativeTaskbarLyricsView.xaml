@@ -102,54 +102,60 @@
             </Grid>
 
             <!-- Lyrics Pane + Hover Playback Capsule -->
-            <Grid x:Name="ContentPane"
+            <!-- The wrapper fills the full height beside the cover with a transparent background, so the
+                 whole lyrics region counts as the hover trigger area while the pane keeps its own layout. -->
+            <Grid x:Name="LyricsArea"
                   Grid.Column="2"
-                  ClipToBounds="True"
-                  VerticalAlignment="Center">
-                <Grid x:Name="LyricsLayer" VerticalAlignment="Center">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="LyricsRollTransform" Y="0" />
-                    </Grid.RenderTransform>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition x:Name="SecondLineRow" Height="Auto" />
-                    </Grid.RowDefinitions>
+                  Background="Transparent"
+                  MouseEnter="OnLyricsAreaMouseEnter">
+                <Grid x:Name="ContentPane"
+                      ClipToBounds="True"
+                      VerticalAlignment="Center">
+                    <Grid x:Name="LyricsLayer" VerticalAlignment="Center">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="LyricsRollTransform" Y="0" />
+                        </Grid.RenderTransform>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition x:Name="SecondLineRow" Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                    <!-- Primary Line (Base + Word Scan Overlay) -->
-                    <Grid x:Name="PrimaryLineContainer" Grid.Row="0" ClipToBounds="True">
-                        <TextBlock x:Name="CurrentLineBaseText"
-                                   Text="BarTune"
-                                   FontSize="13.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="#FFFFFFFF"
-                                   TextTrimming="CharacterEllipsis"
-                                   VerticalAlignment="Center" />
-                        <Canvas x:Name="WordScanClipCanvas"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Stretch"
-                                ClipToBounds="True"
-                                Width="0"
-                                Visibility="Collapsed"
-                                IsHitTestVisible="False">
-                            <TextBlock x:Name="CurrentLineScanText"
+                        <!-- Primary Line (Base + Word Scan Overlay) -->
+                        <Grid x:Name="PrimaryLineContainer" Grid.Row="0" ClipToBounds="True">
+                            <TextBlock x:Name="CurrentLineBaseText"
                                        Text="BarTune"
                                        FontSize="13.5"
                                        FontWeight="SemiBold"
                                        Foreground="#FFFFFFFF"
+                                       TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
-                        </Canvas>
-                    </Grid>
+                            <Canvas x:Name="WordScanClipCanvas"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    ClipToBounds="True"
+                                    Width="0"
+                                    Visibility="Collapsed"
+                                    IsHitTestVisible="False">
+                                <TextBlock x:Name="CurrentLineScanText"
+                                           Text="BarTune"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FFFFFFFF"
+                                           VerticalAlignment="Center" />
+                            </Canvas>
+                        </Grid>
 
-                    <!-- Secondary Line (Next Lyric or Translation) -->
-                    <TextBlock x:Name="SecondaryLineText"
-                               Grid.Row="1"
-                               Margin="0,1,0,0"
-                               Text=""
-                               FontSize="11.5"
-                               FontWeight="Medium"
-                               Foreground="#DCE4EE"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" />
+                        <!-- Secondary Line (Next Lyric or Translation) -->
+                        <TextBlock x:Name="SecondaryLineText"
+                                   Grid.Row="1"
+                                   Margin="0,1,0,0"
+                                   Text=""
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="#DCE4EE"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>

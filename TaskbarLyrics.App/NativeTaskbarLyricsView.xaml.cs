@@ -568,6 +568,21 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
         }
     }
 
+    private void OnLyricsAreaMouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_settings.UseFloatingWindow ||
+            !_settings.CanTriggerControlPanel(ControlPanelTriggerArea.Lyrics, ControlPanelActivation.Hover))
+        {
+            return;
+        }
+
+        var bounds = NativeWindowInteraction.GetScreenBounds(LyricsArea);
+        if (!bounds.IsEmpty)
+        {
+            ControlPanelTriggered?.Invoke(bounds, ControlPanelTriggerArea.Lyrics, ControlPanelActivation.Hover);
+        }
+    }
+
     private void OnCoverMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _coverMouseDownPoint = e.GetPosition(this);
@@ -577,6 +592,11 @@ internal partial class NativeTaskbarLyricsView : System.Windows.Controls.UserCon
     private void OnCoverMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+        if (!_settings.CanTriggerControlPanel(ControlPanelTriggerArea.Cover, ControlPanelActivation.Click))
+        {
+            return;
+        }
+
         if (_coverMouseDownPoint is { } downPoint)
         {
             var current = e.GetPosition(this);
