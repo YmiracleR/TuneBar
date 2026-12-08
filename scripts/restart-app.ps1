@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Restarts the local BarTune application.
+Restarts the local TuneBar application.
 
 .DESCRIPTION
-The default mode stops BarTune in the current Windows session and runs the
+The default mode stops TuneBar in the current Windows session and runs the
 application in the foreground. Use -StopOnly to stop the application without
 starting it, or -NoWait to start it in the background and return after the
 application process is observed.
@@ -16,7 +16,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$script:TaskbarLyricsProcessName = 'BarTune'
+$script:TuneBarProcessName = 'TuneBar'
+$script:LegacyTuneBarProcessName = 'BarTune'
 $script:ShutdownGracePeriodMilliseconds = 800
 $script:StartupPollMilliseconds = 250
 $script:StartupTimeoutSeconds = 30
@@ -44,7 +45,7 @@ function Resolve-RestartMode {
     return 'Foreground'
 }
 
-function Select-TaskbarLyricsProcesses {
+function Select-TuneBarProcesses {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -55,21 +56,23 @@ function Select-TaskbarLyricsProcesses {
 
     return @(
         foreach ($process in $Processes) {
-            if ($null -ne $process -and $process.ProcessName -eq $script:TaskbarLyricsProcessName) {
+            if ($null -ne $process -and $process.ProcessName -in @($script:TuneBarProcessName, $script:LegacyTuneBarProcessName)) {
                 $process
             }
         }
     )
 }
 
-function Get-TaskbarLyricsProcesses {
+function Get-TuneBarProcesses {
     [CmdletBinding()]
-    param()
+    param([switch]$IncludeLegacy)
 
     $sessionId = (Get-Process -Id $PID).SessionId
-    $candidates = @(Get-Process -Name $script:TaskbarLyricsProcessName -ErrorAction SilentlyContinue |
+    $names = @($script:TuneBarProcessName)
+    if ($IncludeLegacy) { $names += $script:LegacyTuneBarProcessName }
+    $candidates = @(Get-Process -Name $names -ErrorAction SilentlyContinue |
         Where-Object SessionId -EQ $sessionId)
-    return @(Select-TaskbarLyricsProcesses -Processes $candidates)
+    return @(Select-TuneBarProcesses -Processes $candidates)
 }
 
 function Test-ProcessStillRunning {
@@ -87,7 +90,7 @@ function Test-ProcessStillRunning {
     }
 }
 
-function Stop-TaskbarLyricsProcesses {
+function Stop-TuneBarProcesses {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -96,7 +99,7 @@ function Stop-TaskbarLyricsProcesses {
         [System.Diagnostics.Process[]]$Processes
     )
 
-    $selectedProcesses = @(Select-TaskbarLyricsProcesses -Processes $Processes)
+    $selectedProcesses = @(Select-TuneBarProcesses -Processes $Processes)
     foreach ($process in $selectedProcesses) {
         if (-not (Test-ProcessStillRunning -Process $process)) {
             continue
@@ -129,15 +132,15 @@ function Stop-TaskbarLyricsProcesses {
             Stop-Process -InputObject $process -Force -ErrorAction Stop
         }
         catch [System.InvalidOperationException] {
-            Write-Verbose 'A selected BarTune process exited during shutdown.'
+            Write-Verbose 'A selected TuneBar process exited during shutdown.'
         }
         catch [System.ArgumentException] {
-            Write-Verbose 'A selected BarTune process exited before force termination.'
+            Write-Verbose 'A selected TuneBar process exited before force termination.'
         }
     }
 }
 
-function Start-TaskbarLyricsAndWait {
+function Start-TuneBarAndWait {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -155,7 +158,7 @@ function Start-TaskbarLyricsAndWait {
 
     $launcher = Start-Process `
         -FilePath 'dotnet' `
-        -ArgumentList @('run', '--project', 'TaskbarLyrics.App', '--no-build', '--no-restore') `
+        -ArgumentList @('run', '--project', 'TuneBar.App', '--no-build', '--no-restore') `
         -WorkingDirectory $RepositoryRoot `
         -WindowStyle Hidden `
         -RedirectStandardOutput $standardOutputPath `
@@ -164,7 +167,7 @@ function Start-TaskbarLyricsAndWait {
 
     $deadline = [DateTime]::UtcNow.AddSeconds($script:StartupTimeoutSeconds)
     while ([DateTime]::UtcNow -lt $deadline) {
-        if (@(Get-TaskbarLyricsProcesses).Count -gt 0) {
+        if (@(Get-TuneBarProcesses).Count -gt 0) {
             return
         }
 
@@ -172,7 +175,7 @@ function Start-TaskbarLyricsAndWait {
             $failureDetails = Get-LauncherFailureDetails `
                 -StandardOutputPath $standardOutputPath `
                 -StandardErrorPath $standardErrorPath
-            throw "dotnet run exited with code $($launcher.ExitCode) before $script:TaskbarLyricsProcessName was detected.$failureDetails"
+            throw "dotnet run exited with code $($launcher.ExitCode) before $script:TuneBarProcessName was detected.$failureDetails"
         }
 
         Start-Sleep -Milliseconds $script:StartupPollMilliseconds
@@ -181,7 +184,7 @@ function Start-TaskbarLyricsAndWait {
     $failureDetails = Get-LauncherFailureDetails `
         -StandardOutputPath $standardOutputPath `
         -StandardErrorPath $standardErrorPath
-    throw "Timed out after $script:StartupTimeoutSeconds seconds waiting for $script:TaskbarLyricsProcessName to start.$failureDetails"
+    throw "Timed out after $script:StartupTimeoutSeconds seconds waiting for $script:TuneBarProcessName to start.$failureDetails"
 }
 
 function Get-LauncherFailureDetails {
@@ -209,17 +212,17 @@ function Get-LauncherFailureDetails {
     return "$logSummary$([Environment]::NewLine)$($lines -join [Environment]::NewLine)"
 }
 
-function Invoke-TaskbarLyricsBuild {
+function Invoke-TuneBarBuild {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
         [string]$RepositoryRoot
     )
 
-    $solutionPath = Join-Path $RepositoryRoot 'TaskbarLyrics.sln'
+    $solutionPath = Join-Path $RepositoryRoot 'TuneBar.sln'
     & dotnet build $solutionPath --no-restore
     if ($LASTEXITCODE -ne 0) {
-        throw "TaskbarLyrics solution build failed with exit code $LASTEXITCODE."
+        throw "TuneBar solution build failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -233,21 +236,21 @@ function Invoke-Restart {
     )
 
     $mode = Resolve-RestartMode -StopOnly:$StopOnly -NoWait:$NoWait
-    $existingProcesses = @(Get-TaskbarLyricsProcesses)
-    Stop-TaskbarLyricsProcesses -Processes $existingProcesses
+    $existingProcesses = @(Get-TuneBarProcesses -IncludeLegacy)
+    Stop-TuneBarProcesses -Processes $existingProcesses
 
     if ($mode -eq 'StopOnly') {
         return
     }
 
-    Invoke-TaskbarLyricsBuild -RepositoryRoot $RepositoryRoot
+    Invoke-TuneBarBuild -RepositoryRoot $RepositoryRoot
 
     if ($mode -eq 'NoWait') {
-        Start-TaskbarLyricsAndWait -RepositoryRoot $RepositoryRoot
+        Start-TuneBarAndWait -RepositoryRoot $RepositoryRoot
         return
     }
 
-    & dotnet run --project TaskbarLyrics.App --no-build --no-restore
+    & dotnet run --project TuneBar.App --no-build --no-restore
 }
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot

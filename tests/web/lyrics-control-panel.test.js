@@ -7,9 +7,9 @@ const read = path => readFile(new URL(path, root), "utf8");
 
 async function createPanel() {
   const [html, script, style] = await Promise.all([
-    read("TaskbarLyrics.App/Web/ControlPanel/index.html"),
-    read("TaskbarLyrics.App/Web/ControlPanel/app.js"),
-    read("TaskbarLyrics.App/Web/ControlPanel/style.css")
+    read("TuneBar.App/Web/ControlPanel/index.html"),
+    read("TuneBar.App/Web/ControlPanel/app.js"),
+    read("TuneBar.App/Web/ControlPanel/style.css")
   ]);
   const dom = new JSDOM(html.replace("{{STYLE_CSS}}", style).replace("{{APP_JS}}", ""), {
     runScripts: "outside-only"

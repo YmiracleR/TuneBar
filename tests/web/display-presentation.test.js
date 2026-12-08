@@ -3,7 +3,7 @@ import { JSDOM } from "./helpers/localized-dom.js";
 import { describe, expect, it, vi } from "vitest";
 
 async function createPresentation({ reducedMotion = false } = {}) {
-  const root = new URL("../../TaskbarLyrics.App/Web/Settings/", import.meta.url);
+  const root = new URL("../../TuneBar.App/Web/Settings/", import.meta.url);
   const [html, script] = await Promise.all([
     readFile(new URL("settings.html", root), "utf8"),
     readFile(new URL("display-presentation.js", root), "utf8")

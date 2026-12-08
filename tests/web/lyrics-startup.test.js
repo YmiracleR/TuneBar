@@ -8,7 +8,7 @@ describe("lyrics full-page startup", () => {
   it.each([1, 1.25, 1.5, 2])("initializes before accepting style and lyrics at DPR %s", async dpr => {
     const [assets, localization] = await Promise.all([
       loadLyricsAssets(),
-      readFile(new URL("../../TaskbarLyrics.App/text.js", import.meta.url), "utf8")
+      readFile(new URL("../../TuneBar.App/text.js", import.meta.url), "utf8")
     ]);
     // Match GetLyricsWebUiHtml's bootstrap order and execute the actual HTML.
     // Do not use localized-dom's beforeParse initialization: it would hide an

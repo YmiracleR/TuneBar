@@ -1,6 +1,6 @@
 import { JSDOM as Base } from "jsdom";
 import { readFileSync } from "node:fs";
-const root = new URL("../../../TaskbarLyrics.App/", import.meta.url);
+const root = new URL("../../../TuneBar.App/", import.meta.url);
 const runtime = readFileSync(new URL("text.js", root), "utf8");
 const catalogs = {}; let language;
 for (const line of readFileSync(new URL("text.yaml", root), "utf8").split(/\r?\n/)) {

@@ -10,9 +10,9 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$projectPath = Join-Path $repoRoot "TaskbarLyrics.App\TaskbarLyrics.App.csproj"
+$projectPath = Join-Path $repoRoot "TuneBar.App\TuneBar.App.csproj"
 $publishRoot = Join-Path $repoRoot "publish"
-$executableName = "BarTune.exe"
+$executableName = "TuneBar.exe"
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = Read-Host "Release version (for example 1.2.0)"
@@ -23,7 +23,7 @@ if ($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
     throw "Invalid version: $Version. Use x.x.x format, for example 1.2.0."
 }
 
-$packageName = "BarTune-$Version"
+$packageName = "TuneBar-$Version"
 $outputDirectory = Join-Path $publishRoot $packageName
 $archivePath = Join-Path $publishRoot "$packageName.zip"
 $installerName = "$packageName-Setup.exe"
@@ -71,11 +71,11 @@ try {
 
     if ($StartApp) {
         . (Join-Path $PSScriptRoot 'restart-app.ps1')
-        Stop-TaskbarLyricsProcesses -Processes @(Get-TaskbarLyricsProcesses)
+        Stop-TuneBarProcesses -Processes @(Get-TuneBarProcesses -IncludeLegacy)
     }
 
     New-Item -ItemType Directory -Path $stagingPackage -Force | Out-Null
-    Write-Host "Publishing BarTune $Version..." -ForegroundColor Cyan
+    Write-Host "Publishing TuneBar $Version..." -ForegroundColor Cyan
     & dotnet publish $projectPath `
         -c Release `
         -r win-x64 `
@@ -92,7 +92,7 @@ try {
     }
 
     $executablePath = Join-Path $stagingPackage $executableName
-    $requiredFiles = @($executableName, 'Assets/AppIcon/BarTune.ico', 'Web/Settings/settings.html')
+    $requiredFiles = @($executableName, 'LICENSE', 'Assets/AppIcon/TuneBar.ico', 'Web/Settings/settings.html')
     foreach ($relativePath in $requiredFiles) {
         if (-not (Test-Path -LiteralPath (Join-Path $stagingPackage $relativePath) -PathType Leaf)) {
             throw "Published payload is missing: $relativePath"
@@ -111,7 +111,7 @@ try {
     if ($buildInstaller) {
         Write-Host "Building the Windows installer..." -ForegroundColor Cyan
         & $InnoSetupCompiler "/DAppVersion=$Version" "/DPayloadDir=$stagingPackage" "/O$stagingRoot" `
-            (Join-Path $repoRoot "installer\TaskbarLyrics.iss")
+            (Join-Path $repoRoot "installer\TuneBar.iss")
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stagingInstaller -PathType Leaf)) {
             throw "Installer build failed: $LASTEXITCODE. Expected $stagingInstaller."
         }
@@ -197,7 +197,7 @@ try {
         $appProcess = Start-Process -FilePath $publishedExe -WorkingDirectory $outputDirectory -PassThru
         try {
             if ($appProcess.WaitForExit(3500)) {
-                throw "BarTune exited after launch with code $($appProcess.ExitCode). Executable: $publishedExe"
+                throw "TuneBar exited after launch with code $($appProcess.ExitCode). Executable: $publishedExe"
             }
             Write-Host "Started $publishedExe (PID $($appProcess.Id))."
         } finally {

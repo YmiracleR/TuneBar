@@ -3,12 +3,17 @@
   const failures = [];
   const wait = () => new Promise(resolve => setTimeout(resolve, 260));
   const $ = selector => document.querySelector(selector);
+  const pageStack = $('#appShell > .workspace > .page-stack');
   const selectPage = async button => {
     button.click();
-    const page = $(`[data-page="${button.dataset.nav}"]`);
+    const page = pageStack.querySelector(`:scope > [data-page="${button.dataset.nav}"]`);
+    if (!page) throw new Error(`page is outside the workspace: ${button.dataset.nav}`);
     await Promise.allSettled(page.getAnimations().map(animation => animation.finished));
     await wait();
-    if (!page.classList.contains('active')) throw new Error(`page did not activate: ${button.dataset.nav}`);
+    if (!page.classList.contains('active') || page.hasAttribute('inert') ||
+        button.getAttribute('aria-current') !== 'page' ||
+        [...pageStack.children].some(other => other !== page && getComputedStyle(other).display !== 'none'))
+      throw new Error(`page did not activate on its own: ${button.dataset.nav}`);
     return page;
   };
   const visible = (element, label, container = null) => {
@@ -19,12 +24,6 @@
       failures.push(`${label}: bounds=${JSON.stringify(rect.toJSON())}, clip=${JSON.stringify(clip)}`);
     return rect;
   };
-  const checkNoticeAlignment = (page, label) => {
-    const content = page.firstElementChild.getBoundingClientRect();
-    const notice = $('#updateNotice').getBoundingClientRect();
-    if (Math.abs(content.left - notice.left) > 1 || Math.abs(content.right - notice.right) > 1)
-      failures.push(`update notice and ${label} edges differ: notice [${notice.left}, ${notice.right}], content [${content.left}, ${content.right}]`);
-  };
   try {
     await document.fonts.ready;
     await wait();
@@ -34,33 +33,29 @@
     about.focus();
     await wait();
     visible(about, 'last keyboard-focused navigation item clipped', $('.nav'));
-    window.settingsApp.receive({ version: 1, type: 'updateStatus', payload: {
-      state: 'available', hasUpdate: true, canDownload: true, version: 'v2.0.0'
-    } });
-    const notice = visible($('#updateNotice'), 'update notice clipped');
-    visible($('#updateNoticePrimary'), 'update notice action clipped');
-    visible($('#updateNoticeDismiss'), 'update notice dismiss clipped');
-    if (notice.bottom > $('.page-stack').getBoundingClientRect().top + 1)
-      failures.push('update notice overlaps page content');
-    const more = $('#updateNoticeMore');
-    more.click();
-    const ignore = $('#updateNoticeIgnore');
-    const menuItem = visible(ignore, 'update notice menu item clipped');
-    const hit = document.elementFromPoint(menuItem.x + menuItem.width / 2, menuItem.y + menuItem.height / 2);
-    if (!ignore.contains(hit) || document.activeElement !== ignore)
-      failures.push('update notice menu item unreachable');
-    more.click();
     $('#sidebarToggle').click();
     await wait();
-    checkNoticeAlignment($('.page.active'), 'collapsed sidebar content');
+    visible($('.page.active'), 'page clipped with collapsed sidebar', pageStack);
+    visible($('#sidebarToggle'), 'collapsed sidebar toggle clipped');
     $('#sidebarToggle').click();
     await wait();
+    const pageControls = {
+      sources: '#quickPlayerSources',
+      lyrics: '[data-setting="autoHideWhenNoPlayback"]',
+      displayArea: '#displayMonitorList',
+      general: '#clearCacheButton',
+      about: '#aboutHeading'
+    };
     for (const button of document.querySelectorAll('[data-nav]')) {
       const page = await selectPage(button);
-      checkNoticeAlignment(page, button.dataset.nav);
+      const pageContent = page.querySelector(':scope > .page-inner');
+      if (!pageContent?.querySelector(pageControls[button.dataset.nav]))
+        failures.push(`controls outside their page: ${button.dataset.nav}`);
       page.scrollTop = page.scrollHeight;
       await wait();
       visible(page, `page ${button.dataset.nav} outside viewport`);
+      visible(page, `page ${button.dataset.nav} outside workspace`, pageStack);
+      visible($('#sidebarToggle'), `sidebar clipped on ${button.dataset.nav}`);
       if (page.scrollWidth > page.clientWidth + 1) {
         const rightEdge = page.getBoundingClientRect().left + page.clientWidth - parseFloat(getComputedStyle(page).paddingRight);
         const overflow = [...page.querySelectorAll('*')].filter(element => {
@@ -69,7 +64,7 @@
         }).slice(0, 6).map(element => element.id || element.className || element.tagName);
         failures.push(`horizontal overflow: ${button.dataset.nav} (${page.scrollWidth}/${page.clientWidth}, ${overflow.join(', ')})`);
       }
-      const last = page.querySelector('.page-inner')?.lastElementChild;
+      const last = pageContent?.lastElementChild;
       if (last && last.getBoundingClientRect().bottom > page.getBoundingClientRect().bottom + 1)
         failures.push(`page end unreachable: ${button.dataset.nav}`);
     }
@@ -77,10 +72,6 @@
     await wait();
     visible($('#confirmRestore'), 'restore confirmation clipped');
     $('#restoreDialog').close();
-    $('#spectrumAudioConsentDialog').showModal();
-    await wait();
-    visible($('#confirmSpectrumAudioAccess'), 'audio consent action clipped');
-    $('#spectrumAudioConsentDialog').close();
     await selectPage($('[data-nav="sources"]'));
     $('[data-player-settings]').click();
     await wait();

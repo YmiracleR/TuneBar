@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Runs TaskbarLyrics verification at the scope appropriate for the current development stage.
+Runs TuneBar verification at the scope appropriate for the current development stage.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File scripts/verify.ps1 -Tier Targeted -Area Core -Filter FullyQualifiedName~LyricResolutionCoordinatorTests
@@ -28,8 +28,8 @@ $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'verify-output.ps1')
-$appTests = Join-Path $repositoryRoot 'TaskbarLyrics.App.Tests\TaskbarLyrics.App.Tests.csproj'
-$coreTests = Join-Path $repositoryRoot 'TaskbarLyrics.Core.Tests\TaskbarLyrics.Core.Tests.csproj'
+$appTests = Join-Path $repositoryRoot 'TuneBar.App.Tests\TuneBar.App.Tests.csproj'
+$coreTests = Join-Path $repositoryRoot 'TuneBar.Core.Tests\TuneBar.Core.Tests.csproj'
 $productionWebAssetsContract = Join-Path $repositoryRoot 'tests\contracts\production-web-assets.tests.ps1'
 $restartAppTests = Join-Path $repositoryRoot 'scripts\restart-app.tests.ps1'
 $verificationOutputTests = Join-Path $repositoryRoot 'scripts\verify-output.tests.ps1'
@@ -194,7 +194,7 @@ function Invoke-FullVerification {
     Invoke-DotNetTests 'Core unit tests' $coreTests
 
     Invoke-VerificationStep 'Code format verification' {
-        dotnet format TaskbarLyrics.sln --verify-no-changes --no-restore
+        dotnet format TuneBar.sln --verify-no-changes --no-restore
     }
 
     Invoke-VerificationStep 'Verification output regression tests' {

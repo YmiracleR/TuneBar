@@ -1,35 +1,36 @@
-# AGENTS.md — BarTune 项目架构与开发指南（Codex 接管版）
+# AGENTS.md — TuneBar 项目架构与开发指南
 
-本文档为 **BarTune** 的正式交接与开发规范。后续本项目的**功能开发、UI/动效优化、Bug 修复、测试验证与 Git 管理**均由 **Codex** 全权负责。
-
----
-
-## 1. 项目定位与当前基线
-
-- **仓库**：`https://github.com/YmiracleR/BarTune`（主分支 `main`，`.NET 10` + WPF，Windows 11 x64）
-- **应用名称与产物**：**BarTune**（`v1.0.0`），Release 产物位于 `TaskbarLyrics.App/bin/Release/net10.0-windows10.0.22621.0/BarTune.exe`
-- **当前已达成的核心体验**：
-  - **纯原生 WPF 任务栏歌词条**：圆形旋转黑胶专辑封面、高对比度歌词与光晕阴影、逐字扫描高亮、双行/单行切换、无播放自动隐藏、多显示器镜像同步（`LyricsMirrorWindow`）。
-  - **Win11 原生任务栏避让与丝滑左移动画**：任务栏应用关闭时拥有与原生应用一致的两阶段缓动与防回弹左移效果，以及全屏应用自动隐藏/恢复。
-  - **深色统一音乐控制面板**：点击/悬停封面或歌词呼出（遵循用户配置的触发方式与区域），支持切歌、播放/暂停、循环模式切换、进度条拖动（在 SMTC 支持的播放器上生效）、COM 音频输出设备切换（扬声器/耳机动态图标），以及按应用独立的悬浮音量条（支持滚轮调节与点击静音）。
-  - **系统托盘与精简设置页**：托盘左键单击直达设置页，右键弹出 6 项精简菜单；设置页保留 5 个核心页（播放源、歌词、显示与外观、常规、关于），保留中/英/繁三语支持。
-  - **超轻量运行指标**：日常运行常驻私有内存约 **34 ~ 36 MB**，新增 `msedgewebview2` 进程为 **0**。
+本文档记录 **TuneBar** 的开发、验证、发布和分支约定。
 
 ---
 
-## 2. 架构红线（改动时务必守住）
+## 开工前的 Git 分支约定
 
-1. **纯原生 WPF 常驻（绝对红线）**：
-   - 任务栏歌词条、多屏镜像、深色音乐控制面板、托盘右键菜单必须保持 **纯原生 WPF**。
-   - **严禁**在常驻界面引入 WebView2（WebView2 仅限按需打开的 `SettingsWindow`，关闭后即释放）。
-   - 常驻私有内存目标控制在 **40 MB 以内**，日常运行新增 `msedgewebview2` 进程数必须为 **0**。
-2. **已精简移除的模块（除非用户明确要求，请勿恢复）**：
-   - 桌面悬浮窗口模式（Floating Window）、音频频谱动效、上游自动更新器（`TaskbarLyrics.Updater`）、开始使用引导页、全局快捷键、单曲偏移、SMTC 监视器窗口、歌词匹配调试页、本地歌词/封面文件夹扫描、任务栏悬浮切歌胶囊、任务栏水平/垂直锚点百分比滑块。
-3. **关键配置与兼容约束**：
-   - `TaskbarLyrics.App.csproj` 必须保持 `<AssemblyName>BarTune</AssemblyName>` 与 `<RootNamespace>TaskbarLyrics.App</RootNamespace>`，否则会破坏 `Text.cs` 加载 `TaskbarLyrics.App.text.yaml` / `text.js` 嵌入资源。
-   - 新增 UI 文案需在 `TaskbarLyrics.App/text.yaml` 中同步维护 `Zh-CN`、`EN`、`Zh-Hant` 三种语言。
-   - 保留多显示器同步镜像（`LyricsMirrorWindow`）能力。
-   - 用户配置路径为 `%APPDATA%\BarTune\settings.json`（首次启动兼容自动迁移旧版 `%APPDATA%\TaskbarLyrics\settings.json`）。
+每次开始开发前，先查看当前分支和工作区状态，按下列约定选择分支，并在开工说明中写明所用分支。
+
+- **UI 美化或功能变更**：布局、动效和交互的调整，以及功能的增加、删除或改动，都从 `main` 新建独立分支，例如 `ui/player-layout` 或 `feat/playback-control`。在该分支开发、测试和打包，交付时提供分支名及验证结果。等用户明确确认可以合并后，再将已验收的改动合并回 `main`。
+- **纯 Bug 修复**：恢复现有功能或界面的预期行为时，直接在 `main` 上修改和验证。待验收功能自身的 Bug 随该功能在原分支修复。
+- **混合改动**：同一任务既修 Bug 又调整设计或功能时，按 UI 或功能变更流程走独立分支。
+- **已有未提交改动**：切换分支前先检查工作区，保留现有改动。需要同时处理 `main` 上的 Bug 和待验收功能时，用独立工作树隔离两份改动。
+
+---
+
+## 1. 项目概况
+
+- TuneBar 面向 Windows 11 x64，使用 .NET 10 和 WPF。解决方案为 `TuneBar.sln`，主分支为 `main`，当前远端为 `https://github.com/YmiracleR/TuneBar`。
+- 任务栏歌词条支持旋转封面、单双行、翻译、逐字高亮、无播放自动隐藏和多屏镜像。组件会避让任务栏图标，并随任务栏布局更新平滑移动。
+- 播放控制面板支持按配置点击或悬停封面和歌词呼出。面板、声音输出菜单和音量弹层共享配色。播放进度和循环模式的控制能力由播放器会话提供。
+- 设置页支持简体中文、英文和繁体中文。播放源列表按窗口宽度调整列数，小窗口和长列表通过页面滚动访问。
+
+---
+
+## 2. 架构与兼容约定
+
+- 任务栏歌词条、多屏镜像、播放控制面板和托盘菜单保持原生 WPF。WebView2 由 `SettingsWindow` 按需初始化，随窗口关闭释放。常驻私有内存以 40 MB 为目标，性能验收以本次测量为准。
+- 桌面悬浮歌词、频谱、上游自动更新器、首次使用引导、全局快捷键、单曲偏移界面、SMTC 监视及歌词诊断页面、本地歌词和封面扫描、悬浮切歌胶囊和任务栏锚点滑块属于已移除功能。恢复这些功能需用户明确提出。
+- 保持应用程序集名 `TuneBar`、根命名空间 `TuneBar.App` 与 `Text.cs` 的嵌入资源路径一致。UI 文案在 `TuneBar.App/text.yaml` 中同步维护 `Zh-CN`、`EN`、`Zh-Hant`。
+- 现有设置优先读取 `%APPDATA%\TuneBar\settings.json`。首次迁移优先复制 BarTune 设置，其次查找 TaskbarLyrics 设置。已有歌词数据库沿用历史路径，新建数据库使用 `%APPDATA%\TuneBar\database`。
+- 与 BarTune 共用单实例锁和激活管道，以协调改名前后的版本。启动项和安装升级逻辑继续识别旧名字，相关入口位于 `SingleInstanceService.cs`、`StartupService.cs` 和 `installer/TuneBar.iss`。
 
 ---
 
@@ -37,61 +38,57 @@
 
 | 模块 | 关键文件 |
 | :--- | :--- |
-| 应用入口与生命周期 | `TaskbarLyrics.App/Program.cs`、`App.xaml.cs`、`AppCompositionRoot.cs` |
-| 任务栏歌词视图 | `TaskbarLyrics.App/NativeTaskbarLyricsView.xaml` / `.cs` |
-| 任务栏锚定与避让动画 | `TaskbarLyrics.App/EmbeddedTaskbarAnchor.cs`、`EmbeddedTaskbarPosition.cs`、`TaskbarOccupiedSpaceProvider.cs`、`TaskbarPlacementService.cs` |
-| 主窗口与多屏镜像 | `TaskbarLyrics.App/MainWindow.xaml(.cs)`、`LyricsMirrorWindow.xaml(.cs)`、`LyricsWindowHost.cs` |
-| 深色音乐控制面板 | `TaskbarLyrics.App/LyricsControlPanelWindow.xaml(.cs)`、`LyricsControlPanelPlacement.cs` |
-| 音频输出与单应用音量 | `TaskbarLyrics.App/AudioOutputDeviceService.cs`、`AppAudioVolumeService.cs` |
-| SMTC 媒体会话 | `TaskbarLyrics.App/SmtcMusicSessionProvider.cs`、`MediaPlaybackController.cs` |
-| 系统托盘与菜单 | `TaskbarLyrics.App/TrayService.cs`、`TrayMenuWindow.xaml(.cs)` |
-| 设置页与多语言 | `TaskbarLyrics.App/SettingsWindow.xaml(.cs)`、`Web/Settings/*`、`text.yaml` |
-| 品牌图标资源 | `TaskbarLyrics.App/Assets/AppIcon/BarTune.ico`、`Web/Settings/bartune-icon.png` |
-| 歌词检索与同步核心 | `TaskbarLyrics.Core/` |
+| 应用入口与生命周期 | `TuneBar.App/Program.cs`、`App.xaml.cs`、`AppCompositionRoot.cs` |
+| 任务栏歌词视图 | `TuneBar.App/NativeTaskbarLyricsView.xaml` / `.cs` |
+| 任务栏锚定与避让动画 | `TuneBar.App/EmbeddedTaskbarAnchor.cs`、`EmbeddedTaskbarPosition.cs`、`TaskbarOccupiedSpaceProvider.cs`、`TaskbarPlacementService.cs`、`TaskbarGlide.cs` |
+| 主窗口与多屏镜像 | `TuneBar.App/MainWindow.xaml(.cs)`、`LyricsMirrorWindow.xaml(.cs)`、`LyricsWindowHost.cs` |
+| 播放控制面板与封面 | `TuneBar.App/LyricsControlPanelWindow.xaml(.cs)`、`LyricsControlPanelPlacement.cs`、`PanelImageSource.cs` |
+| 音频输出与单应用音量 | `TuneBar.App/AudioOutputDeviceService.cs`、`AppAudioVolumeService.cs` |
+| SMTC 媒体会话 | `TuneBar.App/SmtcMusicSessionProvider.cs`、`MediaPlaybackController.cs` |
+| 系统托盘与菜单 | `TuneBar.App/TrayService.cs`、`TrayMenuWindow.xaml(.cs)` |
+| 设置页与多语言 | `TuneBar.App/SettingsWindow.xaml(.cs)`、`Web/Settings/`、`text.yaml` |
+| 品牌图标资源 | `TuneBar.App/Assets/AppIcon/TuneBar.ico`、`Web/Settings/tunebar-icon.png` |
+| 歌词检索与同步核心 | `TuneBar.Core/` |
+| 本地发布与安装器 | `scripts/publish-release.ps1`、`scripts/restart-app.ps1`、`installer/TuneBar.iss` |
 
 ---
 
-## 4. 已验证的底层技术事实与避坑指南
+## 4. 实现约定
 
-1. **QQ 音乐桌面端 SMTC 限制**：
-   - `QQMusic.exe` 在 Windows SMTC 中上报 `AutoRepeatMode=null`、`IsShuffleActive=null`、`IsRepeatEnabled=False`、`IsPlaybackPositionEnabled=False`、`MaxSeekTime=0`，且即使调用 `TryChangePlaybackPositionAsync` 返回 `True` 也会被客户端忽略。
-   - 因此进度条仅在 `IsPlaybackPositionEnabled == true` 时允许拖动（浏览器、Spotify、Apple Music 等正常支持），切勿强行解锁导致拖动后回弹。
-2. **WASAPI 单应用音量精确匹配（`AppAudioVolumeService.cs`）**：
-   - `IAudioSessionEnumerator` COM GUID 必须为 `E2F5BB11-0570-40CA-ACDD-3AA01277DEE8`（此前 1 位拼写错误曾导致 `E_NOINTERFACE`）。
-   - 必须使用**精确进程名匹配**，严禁使用 `Contains` 子串匹配（否则调节 `QQMusic` 音量会误调腾讯 `QQ.exe` 音量）。
-3. **扬声器 / 耳机图标动态识别（`AudioOutputDeviceService.cs`）**：
-   - 通过 `PKEY_AudioEndpoint_FormFactor` 结合设备名称关键词共同判定 `IsHeadphone`，准确区分扬声器与耳机图标。
-4. **Win11 任务栏关闭防回弹左移动画（`EmbeddedTaskbarAnchor.cs` & `MainWindow.xaml.cs`）**：
-   - Win11 任务栏关闭其他应用时，XAML 会在 `t=0ms` 先报告最终位置、约 `172ms` 后再报告中间过渡位置；当前已通过 `RegisterShellHookWindow` 零延迟监听 + 两阶段缓动（`115ms` 图标收缩停顿 + `215ms` `Cubic-Out`）+ `650ms` 单调防回弹锁彻底解决左右跳动，修改锚定逻辑时请保留该机制。
-5. **遗留测试工程说明**：
-   - `TaskbarLyrics.App.Tests/` 中仍保留部分上游时期针对已删除模块（悬浮窗/频谱/更新器）的旧测试文件；新增测试（如 `NativeTaskbarLyricsViewTriggerTests.cs`）正常维护，若需整仓运行 `dotnet test`，可先清理旧测试文件。
-6. **本地参考目录**：
-   - 仓库上一层目录 `..\_reference\AF-Media-Bar` 仅作为本地参考保留，已在 `.gitignore` 中排除，切勿合入本仓库。
+- 进度条仅在当前 SMTC 会话上报 `IsPlaybackPositionEnabled == true` 时开放拖动。循环模式同样由会话的控制标志决定。播放器更新后以当前会话的上报和实机行为为准。
+- 单应用音量优先匹配完整进程名和已知别名。保留特定长标识的前缀匹配，以及缺少进程名时对会话路径中的完整可执行文件名进行匹配。测试时确认 QQ 音乐与 QQ 的音频会话能各自识别。输出设备图标根据端点类型和设备名称判定。
+- Explorer 可能先报告任务栏的最终布局，再报告动画的中间位置。保留 Shell 事件时钟、关闭时的左移防回弹逻辑和动画中途更新目标位置的能力，并遵守 Windows 的动画开关。具体时序以 `TaskbarGlide.cs` 和 `EmbeddedTaskbarAnchor.cs` 为准。
+- 任务栏与播放控制面板共享 `PanelImageSource`。JPEG 遇到读取异常时会尝试忽略颜色配置重新解码。
 
 ---
 
-## 5. 构建与测试验证标准
+## 5. 构建与验证
 
-每次修改完成后，建议按以下清单完成验证：
+按改动范围选择检查。源码改动先运行 Release 构建，改动设置页脚本时检查语法。
 
 ```powershell
-# 1. Release 编译（要求 0 警告、0 错误）
-dotnet build TaskbarLyrics.App/TaskbarLyrics.App.csproj -c Release
-
-# 2. 若修改了设置页 JS，校验语法
-node --check TaskbarLyrics.App/Web/Settings/settings.js
+dotnet build TuneBar.App/TuneBar.App.csproj -c Release
+node --check TuneBar.App/Web/Settings/settings.js
 ```
 
-### 隔离冒烟测试建议
-启动前将 `$env:APPDATA` 与 `$env:LOCALAPPDATA` 临时重定向到空目录，启动 `BarTune.exe` 运行 3~5 秒后检查：
-1. 进程存活且无崩溃弹窗；
-2. 临时目录下无任何 `*error*.log` 错误输出；
-3. 常驻私有内存 `< 40 MB`，且新增 `msedgewebview2` 进程数为 `0`。
-
-> 为用户打包可直接测试的可执行文件时，使用 `scripts/publish-release.ps1 -Version <版本号> -StartApp`。脚本会退出当前 Windows 会话中运行的 BarTune，打包成功后启动生成的便携版。
+- `scripts/verify.ps1` 提供定向、按项目和全量验证，日志保存于 `tmp/verify-logs/`。运行 .NET 验证前先恢复相应项目的依赖。Web 测试使用 Vitest。
+- 可用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Tier Targeted -Area Web -Filter tests/web/playback-panel-settings.test.js` 运行当前播放面板的网页测试。
+- 部分遗留测试与 WebView2 布局探针仍依赖已经移除的界面，例如浮窗预览和更新提示。交付时报告实际跑过的测试及阻塞原因。设置页改动优先用真实 WebView2 检查，测试窗口使用隔离配置。
+- 桌面冒烟检查关注启动是否稳定、任务栏歌词与托盘是否正常、打开及关闭设置时的 WebView2 生命周期。日志在运行程序所在目录的 `Logs/`。需要隔离真实启动时，使用独立 Windows 用户或隔离环境，避免测试写入日常用户的配置和开机启动项。
 
 ---
 
-## 6. 开源协议与致谢
+## 6. 打包与回滚
 
-本项目采用 **MIT License**。请保留 `README.md` 与 `关于` 页面中对上游开源项目 `ANYNC/TaskbarLyrics` 与 `af-desktop/AF-Media-Bar` 的致谢信息。
+- 使用 `scripts/publish-release.ps1 -Version <版本号>` 生成 `publish/TuneBar-<版本号>/` 和同名 ZIP。需要安装包时加 `-Installer`。覆盖同版本产物用 `-Force`。
+- 交付用户可直接测试的版本时加 `-StartApp`。脚本会退出当前 Windows 会话中的 TuneBar 或旧版 BarTune，打包成功后启动新便携版。
+- 正式版本从已提交的源码打包，记录版本号、实际源码提交及对应标签。UI 和功能分支的验收包随分支流程管理。
+- 从 **1.0.10** 开始，后续更新每次在新版通过验证后，把被替换的旧正式版便携 ZIP 和已有安装包上传到 `origin` 的 GitHub Releases。已有产物的源码提交无法核实时，在发布说明中注明，备份原始发布包。
+- 核对远端附件及其 SHA-256 与本地发布包一致后，删除本地旧版的解压目录、ZIP 和安装包。`publish/` 只保留当前正式版本的发布产物。上传或校验失败时，保留旧包直到备份成功。
+- 需要回滚时，从 GitHub Releases 下载对应的历史发布包。视改动范围检查设置和数据库的兼容性。
+
+---
+
+## 7. 开源许可与源码沿革
+
+本项目采用 **MIT License**。「关于」页面介绍 TuneBar。许可与源码沿革在 `LICENSE`、`README.md` 和来源记录中维护。随源码和发布包保留适用的版权及许可声明。仅凭重命名、重排或界面变化不能判定沿用代码已经替换。

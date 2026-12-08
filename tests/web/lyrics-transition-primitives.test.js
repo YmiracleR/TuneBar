@@ -6,7 +6,7 @@ const root = new URL("../..", import.meta.url);
 
 async function loadPresentation() {
   const source = await readFile(
-    new URL("TaskbarLyrics.App/Web/Lyrics/presentation.js", root),
+    new URL("TuneBar.App/Web/Lyrics/presentation.js", root),
     "utf8");
   const dom = new JSDOM("", { runScripts: "outside-only" });
   dom.window.eval(source);

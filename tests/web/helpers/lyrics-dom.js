@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "./localized-dom.js";
 
-const root = new URL("../../../TaskbarLyrics.App/Web/Lyrics/", import.meta.url);
+const root = new URL("../../../TuneBar.App/Web/Lyrics/", import.meta.url);
 let assets;
 
 export function loadLyricsAssets() {

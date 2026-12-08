@@ -48,7 +48,7 @@ $restartScriptPath = Join-Path $PSScriptRoot 'restart-app.ps1'
 $restartScriptSource = Get-Content -Raw -LiteralPath $restartScriptPath
 
 # Dot-sourcing must define helpers only; the restart script's guard prevents
-# this test from touching any real BarTune process.
+# this test from touching any real TuneBar process.
 . $restartScriptPath
 
 Assert-Condition ($restartScriptSource -match '\[switch\]\$StopOnly') 'The -StopOnly switch is missing.'
@@ -59,7 +59,7 @@ Assert-Condition ($restartScriptSource -match '\$process\.CloseMainWindow\(\)') 
 Assert-Condition ($restartScriptSource -match 'Timed out after') 'Startup timeout failure is not explicit.'
 Assert-Condition ($restartScriptSource -match "Start-Process") 'NoWait does not launch dotnet in the background.'
 Assert-Condition ($restartScriptSource -match "-FilePath 'dotnet'") 'NoWait launch executable changed.'
-Assert-Condition ($restartScriptSource -match "-ArgumentList @\('run', '--project', 'TaskbarLyrics\.App', '--no-build', '--no-restore'\)") 'NoWait launch arguments do not prevent an implicit restore.'
+Assert-Condition ($restartScriptSource -match "-ArgumentList @\('run', '--project', 'TuneBar\.App', '--no-build', '--no-restore'\)") 'NoWait launch arguments do not prevent an implicit restore.'
 Assert-Condition ($restartScriptSource -match '-RedirectStandardOutput \$standardOutputPath') 'NoWait does not capture launcher standard output.'
 Assert-Condition ($restartScriptSource -match '-RedirectStandardError \$standardErrorPath') 'NoWait does not capture launcher standard error.'
 Assert-Condition ($restartScriptSource -match '& dotnet build \$solutionPath --no-restore') 'Restart does not build the solution from restored dependencies.'
@@ -75,7 +75,7 @@ try {
     $script:StartupTimeoutSeconds = 0
     $script:fakeLaunchCalled = $false
     $timeoutMessage = & {
-        function Get-TaskbarLyricsProcesses { return @() }
+        function Get-TuneBarProcesses { return @() }
         function Start-Process {
             param(
                 $FilePath,
@@ -98,7 +98,7 @@ try {
         }
 
         try {
-            Start-TaskbarLyricsAndWait -RepositoryRoot $PSScriptRoot
+            Start-TuneBarAndWait -RepositoryRoot $PSScriptRoot
             throw 'Expected startup timeout was not raised.'
         }
         catch {
@@ -132,12 +132,13 @@ $failureDetails = Get-LauncherFailureDetails `
 Assert-Condition ($failureDetails -match 'simulated launcher failure') 'Launcher failure details omitted standard error.'
 Assert-Condition ($failureDetails -match [regex]::Escape($failureErrorPath)) 'Launcher failure details omitted the log path.'
 
-$exactProcess = [pscustomobject]@{ ProcessName = 'BarTune'; Id = 101 }
-$secondExactProcess = [pscustomobject]@{ ProcessName = 'BarTune'; Id = 102 }
-$otherProcess = [pscustomobject]@{ ProcessName = 'TaskbarLyrics.App'; Id = 103 }
-$selectedProcesses = @(Select-TaskbarLyricsProcesses -Processes @($exactProcess, $otherProcess, $secondExactProcess))
-Assert-Condition ($selectedProcesses.Count -eq 2) 'Process selection did not keep only exact BarTune names.'
-Assert-Condition (($selectedProcesses | ForEach-Object Id) -join ',' -eq '101,102') 'Process selection changed the explicit process order.'
-Assert-Condition (@(Select-TaskbarLyricsProcesses -Processes $null).Count -eq 0) 'Null process input was not handled safely.'
+$exactProcess = [pscustomobject]@{ ProcessName = 'TuneBar'; Id = 101 }
+$secondExactProcess = [pscustomobject]@{ ProcessName = 'TuneBar'; Id = 102 }
+$otherProcess = [pscustomobject]@{ ProcessName = 'TuneBar.App'; Id = 103 }
+$legacyProcess = [pscustomobject]@{ ProcessName = 'BarTune'; Id = 104 }
+$selectedProcesses = @(Select-TuneBarProcesses -Processes @($exactProcess, $otherProcess, $secondExactProcess, $legacyProcess))
+Assert-Condition ($selectedProcesses.Count -eq 3) 'Process selection did not keep only the exact current and legacy names.'
+Assert-Condition (($selectedProcesses | ForEach-Object Id) -join ',' -eq '101,102,104') 'Process selection changed the explicit process order.'
+Assert-Condition (@(Select-TuneBarProcesses -Processes $null).Count -eq 0) 'Null process input was not handled safely.'
 
 Write-Host 'Test summary: restart-app script tests passed'

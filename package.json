@@ -1,4 +1,5 @@
 {
+  "name": "tunebar",
   "private": true,
   "scripts": {
     "test:web": "vitest run"

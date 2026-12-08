@@ -3,7 +3,7 @@ import { JSDOM } from "./helpers/localized-dom.js";
 import { describe, expect, it } from "vitest";
 
 const root = new URL("../..", import.meta.url);
-const read = name => readFile(new URL(`TaskbarLyrics.App/Web/Lyrics/${name}`, root), "utf8");
+const read = name => readFile(new URL(`TuneBar.App/Web/Lyrics/${name}`, root), "utf8");
 
 async function harness(reducedMotion = false) {
   const [html, ...scripts] = await Promise.all(["index.html", "bridge.js", "state.js", "presentation.js", "app.js"].map(read));

@@ -8,7 +8,7 @@ const read = relativePath => readFile(new URL(relativePath, root), "utf8");
 
 describe("lyrics WebView bridge", () => {
   it("uses the V1 envelope for diagnostics", async () => {
-    const bridge = await read("TaskbarLyrics.App/Web/Lyrics/bridge.js");
+    const bridge = await read("TuneBar.App/Web/Lyrics/bridge.js");
     const dom = new JSDOM("<!doctype html>", { runScripts: "outside-only" });
     const sent = [];
     dom.window.chrome = { webview: { postMessage: value => sent.push(JSON.parse(value)) } };

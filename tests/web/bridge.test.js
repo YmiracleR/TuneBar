@@ -15,13 +15,13 @@ const persistedSettings = [
 
 async function createSettingsDom({ deferAnimationFrames = false, reducedMotion = false } = {}) {
   const [html, bridge, hotkeys, state, presentation, compatibility, script] = await Promise.all([
-    read("TaskbarLyrics.App/Web/Settings/settings.html"),
-    read("TaskbarLyrics.App/Web/Settings/bridge.js"),
-    read("TaskbarLyrics.App/Web/Settings/hotkeys.js"),
-    read("TaskbarLyrics.App/Web/Settings/state.js"),
-    read("TaskbarLyrics.App/Web/Settings/display-presentation.js"),
-    read("TaskbarLyrics.App/Web/Settings/player-compatibility.js"),
-    read("TaskbarLyrics.App/Web/Settings/settings.js")
+    read("TuneBar.App/Web/Settings/settings.html"),
+    read("TuneBar.App/Web/Settings/bridge.js"),
+    read("TuneBar.App/Web/Settings/hotkeys.js"),
+    read("TuneBar.App/Web/Settings/state.js"),
+    read("TuneBar.App/Web/Settings/display-presentation.js"),
+    read("TuneBar.App/Web/Settings/player-compatibility.js"),
+    read("TuneBar.App/Web/Settings/settings.js")
   ]);
   const dom = new JSDOM(html, { runScripts: "outside-only" });
   const sent = [];
@@ -424,7 +424,7 @@ describe("settings WebView bridge", () => {
       const icon = option.querySelector("img");
       expect(icon.alt).toBe("");
       expect(icon.getAttribute("src")).toMatch(/^\.\.\/\.\.\/Assets\/PlayerIcons\//);
-      const iconPath = new URL(icon.getAttribute("src"), new URL("TaskbarLyrics.App/Web/Settings/settings.html", root));
+      const iconPath = new URL(icon.getAttribute("src"), new URL("TuneBar.App/Web/Settings/settings.html", root));
       expect((await readFile(iconPath)).length).toBeGreaterThan(0);
     }
     expect(document.querySelector('#gettingStartedOther input').value).toBe("other");
@@ -1110,7 +1110,7 @@ describe("settings WebView bridge", () => {
     expect(document.querySelector("#confirmAddPlayerSource").hidden).toBe(false);
     expect(document.querySelector("#savePlayerInfoButton").hidden).toBe(true);
     const style = document.createElement("style");
-    style.textContent = await read("TaskbarLyrics.App/Web/Settings/settings.css");
+    style.textContent = await read("TuneBar.App/Web/Settings/settings.css");
     document.head.appendChild(style);
     expect(dom.window.getComputedStyle(document.querySelector("#savePlayerInfoButton")).display).toBe("none");
     expect(dom.window.getComputedStyle(document.querySelector("#playerRemoveActions")).display).toBe("none");
@@ -1444,7 +1444,7 @@ describe("settings WebView bridge", () => {
   });
 
   it("keeps the public pages and setting fields in the document", async () => {
-    const html = await read("TaskbarLyrics.App/Web/Settings/settings.html");
+    const html = await read("TuneBar.App/Web/Settings/settings.html");
     const document = new JSDOM(html).window.document;
     const navigationPages = [...document.querySelectorAll("[data-nav]")].map(item => item.dataset.nav);
     const contentPages = [...document.querySelectorAll("[data-page]")].map(item => item.dataset.page);
@@ -1921,7 +1921,7 @@ describe("settings WebView bridge", () => {
 
   it("renders diagnostic providers, rejected candidates, and the final selection", async () => {
     const { dom, script } = await createSettingsDom();
-    const css = await read("TaskbarLyrics.App/Web/Settings/settings.css");
+    const css = await read("TuneBar.App/Web/Settings/settings.css");
     const document = dom.window.document;
     dom.window.eval(script);
 

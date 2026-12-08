@@ -1,0 +1,165 @@
+<UserControl x:Class="TuneBar.App.NativeTaskbarLyricsView"
+             x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display"
+             TextOptions.TextRenderingMode="ClearType"
+             RenderOptions.ClearTypeHint="Enabled"
+             Background="Transparent">
+
+    <Border x:Name="SurfaceBorder"
+            CornerRadius="8"
+            Background="#01000000"
+            BorderBrush="Transparent"
+            BorderThickness="0"
+            RenderTransformOrigin="0.5,0.5">
+        <Border.RenderTransform>
+            <TransformGroup>
+                <ScaleTransform x:Name="RegionScaleTransform" ScaleX="1" ScaleY="1" />
+                <TranslateTransform x:Name="RegionTranslateTransform" X="0" Y="0" />
+            </TransformGroup>
+        </Border.RenderTransform>
+
+        <Grid x:Name="ShellGrid"
+              Background="#01000000"
+              MouseEnter="OnShellMouseEnter"
+              MouseLeave="OnShellMouseLeave">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LeftSlotColumn" Width="34" />
+                <ColumnDefinition x:Name="LeftGapColumn" Width="8" />
+                <ColumnDefinition x:Name="CenterContentColumn" Width="*" />
+                <ColumnDefinition x:Name="RightGapColumn" Width="0" />
+                <ColumnDefinition x:Name="RightSlotColumn" Width="0" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Circular Vinyl Cover -->
+            <Grid x:Name="CoverHost"
+                  Grid.Column="0"
+                  Width="34"
+                  Height="34"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Cursor="Hand"
+                  Background="#01000000"
+                  MouseLeftButtonDown="OnCoverMouseLeftButtonDown"
+                  MouseLeftButtonUp="OnCoverMouseLeftButtonUp"
+                  MouseEnter="OnCoverMouseEnter">
+                <Rectangle RadiusX="99" RadiusY="99" x:Name="VinylOuterRim"
+                         Fill="#FF16181F"
+                         Stroke="#59FFFFFF"
+                         StrokeThickness="1.2" />
+
+                <Grid x:Name="VinylDiscRoot"
+                      Margin="1.5"
+                      RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <RotateTransform x:Name="VinylRotateTransform" Angle="0" />
+                    </Grid.RenderTransform>
+
+                    <Rectangle RadiusX="99" RadiusY="99" x:Name="FallbackDiscBackground" Fill="#FF222630" />
+
+                    <TextBlock x:Name="CoverFallbackText"
+                               Text="♪"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="#FFFFFFFF"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+
+                    <Rectangle RadiusX="99" RadiusY="99" x:Name="CoverEllipseCurrent" Opacity="0" RenderOptions.BitmapScalingMode="HighQuality">
+                        <Rectangle.Fill>
+                            <ImageBrush x:Name="CoverBrushCurrent" Stretch="UniformToFill" />
+                        </Rectangle.Fill>
+                    </Rectangle>
+
+                    <Rectangle RadiusX="99" RadiusY="99" x:Name="CoverEllipseNext" Opacity="0" RenderOptions.BitmapScalingMode="HighQuality">
+                        <Rectangle.Fill>
+                            <ImageBrush x:Name="CoverBrushNext" Stretch="UniformToFill" />
+                        </Rectangle.Fill>
+                    </Rectangle>
+
+                    <Ellipse x:Name="VinylSpindleRing"
+                             Width="7"
+                             Height="7"
+                             Fill="#D914161C"
+                             Stroke="#73FFFFFF"
+                             StrokeThickness="1"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center"
+                             Visibility="Collapsed"
+                             IsHitTestVisible="False" />
+                </Grid>
+
+                <Rectangle RadiusX="99" RadiusY="99" x:Name="CoverHoverOverlay"
+                         Fill="#20000000"
+                         Stroke="#8CFFFFFF"
+                         StrokeThickness="1.2"
+                         Opacity="0"
+                         IsHitTestVisible="False" />
+                <Path x:Name="CoverProgressTrack" Stroke="#73434A53" Visibility="Collapsed" IsHitTestVisible="False" />
+                <Path x:Name="CoverProgressArc" StrokeDashCap="Round" Visibility="Collapsed" IsHitTestVisible="False" />
+            </Grid>
+
+            <!-- Lyrics Pane + Hover Playback Capsule -->
+            <!-- The wrapper fills the full height beside the cover with a transparent background, so the
+                 whole lyrics region counts as the hover trigger area while the pane keeps its own layout. -->
+            <Grid x:Name="LyricsArea"
+                  Grid.Column="2"
+                  Background="Transparent"
+                  MouseEnter="OnLyricsAreaMouseEnter"
+                  MouseLeftButtonUp="OnLyricsAreaMouseLeftButtonUp">
+                <Grid x:Name="ContentPane"
+                      ClipToBounds="True"
+                      VerticalAlignment="Center">
+                    <Grid x:Name="LyricsLayer" VerticalAlignment="Center">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="LyricsRollTransform" Y="0" />
+                        </Grid.RenderTransform>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition x:Name="SecondLineRow" Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Primary Line (Base + Word Scan Overlay) -->
+                        <Grid x:Name="PrimaryLineContainer" Grid.Row="0" ClipToBounds="True">
+                            <TextBlock x:Name="CurrentLineBaseText"
+                                       Text="TuneBar"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="#FFFFFFFF"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <Canvas x:Name="WordScanClipCanvas"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    ClipToBounds="True"
+                                    Width="0"
+                                    Visibility="Collapsed"
+                                    IsHitTestVisible="False">
+                                <TextBlock x:Name="CurrentLineScanText"
+                                           Text="TuneBar"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FFFFFFFF"
+                                           VerticalAlignment="Center" />
+                            </Canvas>
+                        </Grid>
+
+                        <!-- Secondary Line (Next Lyric or Translation) -->
+                        <TextBlock x:Name="SecondaryLineText"
+                                   Grid.Row="1"
+                                   Margin="0,1,0,0"
+                                   Text=""
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="#DCE4EE"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

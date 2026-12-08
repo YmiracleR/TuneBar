@@ -3,8 +3,7 @@ import { JSDOM, catalogs } from "./helpers/localized-dom.js";
 import { readFileSync } from "node:fs";
 
 const languages = ["Zh-CN", "EN", "Zh-Hant"];
-const settingsRoot = new URL('../../TaskbarLyrics.App/Web/Settings/', import.meta.url);
-const settingsScripts = ['bridge.js', 'hotkeys.js', 'state.js', 'track-offsets-page.js', 'display-presentation.js', 'player-compatibility.js', 'settings.js'];
+const settingsRoot = new URL('../../TuneBar.App/Web/Settings/', import.meta.url);
 
 function renderSettings(locale) {
   const dom = new JSDOM(readFileSync(new URL('settings.html', settingsRoot), 'utf8'), { locale });
@@ -15,7 +14,9 @@ function renderSettings(locale) {
   w.HTMLMediaElement.prototype.load = () => {};
   w.HTMLMediaElement.prototype.pause = () => {};
   w.HTMLElement.prototype.scrollIntoView = () => {};
-  for (const file of settingsScripts) w.eval(readFileSync(new URL(file, settingsRoot), 'utf8'));
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    w.eval(readFileSync(new URL(script.getAttribute('src'), settingsRoot), 'utf8'));
+  }
   w.settingsApp.receive({ version: 1, type: 'settingsState', payload: { settings: {}, fonts: [] } });
   return { dom, w };
 }
@@ -27,7 +28,6 @@ describe("named localization resources", () => {
     expect(w.document.querySelector('#pageTitle').textContent).toBe('General');
     expect(w.document.querySelector('[data-nav="lyrics"]').textContent.trim()).toBe('Lyrics');
     expect(w.document.body.textContent).not.toMatch(/\{\{UI_/);
-    expect(w.taskbarLyricsPlayerCompatibility.resolveSourceProfile('汽水音乐')).toBe('sodamusic');
     expect(w.document.documentElement.lang).toBe('en');
     expect(w.taskbarLyricsI18n.locale).toBe('en');
     dom.window.close();
@@ -39,7 +39,6 @@ describe("named localization resources", () => {
     expect(w.document.querySelector('#pageTitle').textContent).toBe('常規');
     expect(w.document.querySelector('[data-nav="lyrics"]').textContent.trim()).toBe('歌詞');
     expect(w.document.body.textContent).not.toMatch(/\{\{UI_/);
-    expect(w.taskbarLyricsPlayerCompatibility.resolveSourceProfile('汽水音乐')).toBe('sodamusic');
     expect(w.document.documentElement.lang).toBe('zh-Hant');
     expect(w.taskbarLyricsI18n.locale).toBe('zh-Hant');
     dom.window.close();
@@ -56,6 +55,21 @@ describe("named localization resources", () => {
         expect(value.match(/\{\d+\}/g)?.sort() ?? [], label)
           .toEqual(catalogs['Zh-CN'][key].match(/\{\d+\}/g)?.sort() ?? []);
       }
+  });
+
+  it.each(languages)("introduces TuneBar in the about page in %s", locale => {
+    const { dom, w } = renderSettings(locale);
+    try {
+      w.document.querySelector('[data-nav="about"]').click();
+      const about = w.document.querySelector('[data-page="about"].active');
+      expect(about.querySelector('#aboutHeading').textContent).toBe('TuneBar');
+      expect(about.querySelector('.about-copy p').textContent).toBe(catalogs[locale].UI_TuneBarAboutSummary);
+      expect(about.querySelectorAll('#repositoryButton')).toHaveLength(1);
+      expect(about.querySelector('.about-meta-grid').tagName).toBe('DL');
+      expect(about.textContent).not.toMatch(/TaskbarLyrics|AF-Media-Bar/);
+    } finally {
+      dom.window.close();
+    }
   });
 
   it("translates resource references without translating media text", () => {

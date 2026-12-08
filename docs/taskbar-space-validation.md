@@ -66,8 +66,8 @@
 ## 可重复运行的原生检查
 
 ```powershell
-dotnet run -c Release --project TaskbarLyrics.Diagnostics -- --taskbar-space verify
-dotnet run -c Release --project TaskbarLyrics.Diagnostics -- --taskbar-space benchmark 15
+dotnet run -c Release --project TuneBar.Diagnostics -- --taskbar-space verify
+dotnet run -c Release --project TuneBar.Diagnostics -- --taskbar-space benchmark 15
 ```
 
 原生检查使用实际生产定位器和读取器，并临时创建透明窗口及一个自动关闭的最小化任务栏图标。检查图标出现／关闭时的动态边界、空间耗尽后恢复、负坐标父窗口，以及竖向定位绕过横向检测。它不启动音乐服务，不访问用户配置数据库，不重启 Explorer，也不更改任务栏设置。

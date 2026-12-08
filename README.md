@@ -1,6 +1,6 @@
-# BarTune
+# TuneBar
 
-**BarTune** 是一款专为 **Windows 11** 打造的轻量级任务栏歌词与音乐控制工具，采用纯原生 WPF 渲染，常驻内存约 30 MB，日常使用零 WebView2 进程常驻。
+**TuneBar** 是一款专为 **Windows 11** 打造的轻量级任务栏歌词与音乐控制工具，采用纯原生 WPF 渲染，常驻内存约 30 MB，日常使用零 WebView2 进程常驻。
 
 ## 核心特性
 
@@ -15,28 +15,30 @@
 环境要求：Windows 11 + [.NET 10 SDK](https://dotnet.microsoft.com/)。
 
 ```powershell
-dotnet build TaskbarLyrics.App/TaskbarLyrics.App.csproj -c Release
+dotnet build TuneBar.App/TuneBar.App.csproj -c Release
 ```
 
-构建产物位于 `TaskbarLyrics.App/bin/Release/net10.0-windows10.0.22621.0/BarTune.exe`。
+构建产物位于 `TuneBar.App/bin/Release/net10.0-windows10.0.22621.0/TuneBar.exe`。
 
 ## 本地打包
 
-在仓库根目录运行以下命令生成 Windows x64 自包含 ZIP，解压后运行 `BarTune.exe`。
+在仓库根目录运行以下命令生成 Windows x64 自包含 ZIP，解压后运行 `TuneBar.exe`。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1 -Version 1.0.0
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1 -Version 1.0.7
 ```
 
-打包完成后，`publish` 目录会包含 `BarTune-1.0.0.zip` 和同名的解压目录，脚本会输出 ZIP 的 SHA-256 并将项目版本同步为指定版本。覆盖同版本的产物时加 `-Force`。
+打包完成后，`publish` 目录会包含 `TuneBar-1.0.7.zip` 和同名的解压目录，脚本会输出 ZIP 的 SHA-256 并将项目版本同步为指定版本。覆盖同版本的产物时加 `-Force`。
 
-本地试用时加 `-StartApp`，脚本会先退出当前 Windows 会话中的 BarTune，打包完成后启动新生成的便携版。
+本地试用时加 `-StartApp`，脚本会先退出当前 Windows 会话中的 TuneBar，打包完成后启动新生成的便携版。
 
-需要 Windows 安装包时加 `-Installer`，并安装 Inno Setup 7。若编译器不在默认位置，可用 `-InnoSetupCompiler` 指定 `ISCC.exe` 的完整路径。安装包输出为 `publish/BarTune-1.0.0-Setup.exe`。设置窗口需要 WebView2 Runtime。
+需要 Windows 安装包时加 `-Installer`，并安装 Inno Setup 7。若编译器不在默认位置，可用 `-InnoSetupCompiler` 指定 `ISCC.exe` 的完整路径。安装包输出为 `publish/TuneBar-1.0.7-Setup.exe`。设置窗口需要 WebView2 Runtime。
 
-## 开源协议与致谢
+## 开源许可与源码沿革
 
 本项目基于 [MIT License](LICENSE) 开源。
 
 - 核心歌词与任务栏框架基于 [ANYNC/TaskbarLyrics](https://github.com/ANYNC/TaskbarLyrics) 深度定制与精简重构。
 - 音频输出设备快速切换功能参考了 [af-desktop/AF-Media-Bar](https://github.com/af-desktop/AF-Media-Bar) 的实现思路。
+
+当前实现及已替换部分见[源码来源核查](docs/source-provenance.md)。

@@ -7,7 +7,7 @@ const root = new URL("../..", import.meta.url);
 describe("SMTC monitor long metadata", () => {
   it("keeps full player names available while rendering them in truncatable fields", async () => {
     const html = await readFile(
-      new URL("TaskbarLyrics.App/Web/SmtcMonitor/index.html", root),
+      new URL("TuneBar.App/Web/SmtcMonitor/index.html", root),
       "utf8");
     const dom = new JSDOM(html, { runScripts: "dangerously", beforeParse(window) {
       window.chrome = { webview: { postMessage() {} } };
@@ -50,7 +50,7 @@ describe("SMTC monitor long metadata", () => {
 describe("SMTC monitor V1 bridge", () => {
   async function createDom(posted = []) {
     const html = await readFile(
-      new URL("TaskbarLyrics.App/Web/SmtcMonitor/index.html", root),
+      new URL("TuneBar.App/Web/SmtcMonitor/index.html", root),
       "utf8");
     return new JSDOM(html, { runScripts: "dangerously", beforeParse(window) {
       window.chrome = { webview: { postMessage(message) { posted.push(JSON.parse(message)); } } };

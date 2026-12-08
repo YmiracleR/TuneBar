@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$productionWebRoot = Join-Path $repositoryRoot 'TaskbarLyrics.App\Web'
+$productionWebRoot = Join-Path $repositoryRoot 'TuneBar.App\Web'
 $developmentArtifacts = Get-ChildItem -LiteralPath $productionWebRoot -Recurse -File | Where-Object {
     $_.Name -match '\.(tests?|spec)\.' -or $_.Extension -eq '.ps1'
 }

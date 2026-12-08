@@ -41,14 +41,14 @@ internal static class Program
             var web = controller.CoreWebView2;
             var resources = new YamlDotNet.Serialization.DeserializerBuilder().Build()
                 .Deserialize<Dictionary<string, Dictionary<string, string>>>(
-                    await File.ReadAllTextAsync(Path.Combine(repository, "TaskbarLyrics.App", "text.yaml")));
+                    await File.ReadAllTextAsync(Path.Combine(repository, "TuneBar.App", "text.yaml")));
             var locale = Environment.GetEnvironmentVariable("TASKBARLYRICS_PROBE_LANGUAGE") == "EN" ? "EN" : "Zh-CN";
             var configuration = JsonSerializer.Serialize(new { language = locale, strings = resources[locale] });
             await web.AddScriptToExecuteOnDocumentCreatedAsync(
                 $"window.taskbarLyricsLocale = {configuration};\n" +
-                await File.ReadAllTextAsync(Path.Combine(repository, "TaskbarLyrics.App", "text.js")));
+                await File.ReadAllTextAsync(Path.Combine(repository, "TuneBar.App", "text.js")));
             web.SetVirtualHostNameToFolderMapping("settings-layout.test",
-                Path.Combine(repository, "TaskbarLyrics.App"), CoreWebView2HostResourceAccessKind.DenyCors);
+                Path.Combine(repository, "TuneBar.App"), CoreWebView2HostResourceAccessKind.DenyCors);
             var loaded = new TaskCompletionSource();
             web.NavigationCompleted += (_, eventArgs) =>
             {
@@ -80,14 +80,19 @@ internal static class Program
                     throw new InvalidOperationException($"Layout assertions failed: {label}");
             }
 
-            // Prove this test detects the original missing grid/scroll constraints.
+            // Reproduce cards and a page escaping their containers after a mismatched closing tag.
             controller.RasterizationScale = VisualTreeHelper.GetDpi(window).PixelsPerDip * 1.4;
-            await web.ExecuteScriptAsync("const regressionStyle = document.createElement('style'); regressionStyle.textContent = '.app-shell{grid-template-rows:auto}.sidebar{min-height:auto;grid-template-rows:auto 1fr auto}.nav{overflow:visible;min-height:auto}'; document.head.append(regressionStyle);");
+            await web.ExecuteScriptAsync("""
+                document.querySelector('.workspace').append(document.querySelector('#displayMonitorList').closest('.panel'));
+                document.body.append(document.querySelector('[data-page="general"]'));
+                """);
             var regression = await MeasureAsync(web, script);
             await File.WriteAllTextAsync(Path.Combine(output, "regression-control.json"), regression.GetRawText());
-            if (regression.GetProperty("failures").GetArrayLength() == 0)
-                throw new InvalidOperationException("Regression control unexpectedly passed: probe is not sensitive to clipping.");
-            Console.WriteLine("Regression control: original clipping correctly rejected.");
+            var failures = regression.GetProperty("failures").EnumerateArray().Select(failure => failure.GetString()).ToArray();
+            if (!failures.Contains("controls outside their page: displayArea") ||
+                !failures.Any(failure => failure?.Contains("page is outside the workspace: general", StringComparison.Ordinal) == true))
+                throw new InvalidOperationException($"Regression control did not detect the misplaced UI: {regression}");
+            Console.WriteLine("Regression control: misplaced cards and page correctly rejected.");
         }
         finally
         {

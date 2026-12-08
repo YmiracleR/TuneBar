@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { JSDOM } from "./helpers/localized-dom.js";
 import { describe, expect, it } from "vitest";
 
-const root = new URL("../../TaskbarLyrics.App/Web/Settings/", import.meta.url);
+const root = new URL("../../TuneBar.App/Web/Settings/", import.meta.url);
 const modeKey = "hotkeyToggleDisplayMode";
 const modeDefinition = {
   action: "ToggleDisplayMode", settingKey: modeKey, statusKey: "toggleDisplayMode",

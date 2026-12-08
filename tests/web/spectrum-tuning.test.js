@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { JSDOM } from "./helpers/localized-dom.js";
 import { describe, expect, it } from "vitest";
 
-const pageUrl = new URL("../../TaskbarLyrics.App/Web/SpectrumTuning/index.html", import.meta.url);
+const pageUrl = new URL("../../TuneBar.App/Web/SpectrumTuning/index.html", import.meta.url);
 
 async function createTuningPage() {
   const html = await readFile(pageUrl, "utf8");

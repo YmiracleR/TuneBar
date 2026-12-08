@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 
 async function readDiagnosticScript() {
-  const source = await readFile(new URL("../../TaskbarLyrics.App/LyricsDisplayDiagnostics.cs", import.meta.url), "utf8");
+  const source = await readFile(new URL("../../TuneBar.App/LyricsDisplayDiagnostics.cs", import.meta.url), "utf8");
   return source.match(/ReadPageScript = """\r?\n([\s\S]*?)\r?\n\s*""";/)[1];
 }
 
