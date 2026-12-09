@@ -50,6 +50,16 @@ public sealed class TaskbarPanelMaterialPreviewTests
                 Assert.Equal(new CornerRadius(20), panel.Surface.CornerRadius);
                 var expected = SystemParameters.HighContrast ? SystemColors.WindowColor : Color.FromArgb(76, 0, 0, 0);
                 Assert.Equal(expected, Assert.IsType<SolidColorBrush>(panel.Surface.Background).Color);
+
+                panel.AudioDevicePopup.IsOpen = true;
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                var popup = Assert.IsAssignableFrom<FrameworkElement>(panel.AudioDevicePopup.Child);
+                var popupBounds = NativeWindowInteraction.GetScreenBounds(popup);
+                Assert.False(popupBounds.IsEmpty);
+                Assert.True(popupBounds.Bottom <= before.Top + 1,
+                    $"The translucent menu should open above the card. Panel {before}, menu {popupBounds}.");
+                panel.AudioDevicePopup.IsOpen = false;
+
                 panel.HidePanel(immediate: true);
                 ShowPanel();
                 Assert.Equal(expected, Assert.IsType<SolidColorBrush>(panel.Surface.Background).Color);

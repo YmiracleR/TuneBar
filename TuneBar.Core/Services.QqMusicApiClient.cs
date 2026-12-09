@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 
 namespace TuneBar.Core.Services;
 
@@ -12,6 +13,7 @@ namespace TuneBar.Core.Services;
 internal sealed class QqMusicApiClient : IDisposable
 {
     private const string SearchEndpoint = "https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp";
+    private const string DesktopSearchEndpoint = "https://u.y.qq.com/cgi-bin/musicu.fcg";
     private const string LyricDownloadEndpoint = "https://c.y.qq.com/qqmusic/fcgi-bin/lyric_download.fcg";
     private const string LegacyLyricEndpoint = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg";
     private const string SongDetailEndpoint = "https://c.y.qq.com/v8/fcg-bin/fcg_play_single_song.fcg";
@@ -55,6 +57,26 @@ internal sealed class QqMusicApiClient : IDisposable
         return SendWithRetryAsync(
             () => CreateRequest(HttpMethod.Get, url),
             cancellationToken);
+    }
+
+    public Task<string?> SearchDesktopCatalogAsync(string keyword, CancellationToken cancellationToken)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            comm = new { ct = 19, cv = 1859, uin = "0" },
+            search = new
+            {
+                module = "music.search.SearchCgiService",
+                method = "DoSearchForQQMusicDesktop",
+                param = new { query = keyword, page_num = 1, num_per_page = SearchPageSize, search_type = 0 }
+            }
+        });
+        return SendWithRetryAsync(() =>
+        {
+            var request = CreateRequest(HttpMethod.Post, DesktopSearchEndpoint);
+            request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+            return request;
+        }, cancellationToken);
     }
 
     public Task<string?> DownloadLyricsAsync(string songId, CancellationToken cancellationToken)

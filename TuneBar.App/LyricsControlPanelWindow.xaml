@@ -21,7 +21,6 @@
             </ResourceDictionary.MergedDictionaries>
             <SolidColorBrush x:Key="PanelCardBackgroundBrush" Color="#F41B1E26" />
             <SolidColorBrush x:Key="PanelCardBorderBrush" Color="#38FFFFFF" />
-            <SolidColorBrush x:Key="AudioPopupBackgroundBrush" Color="#FF202229" />
             <SolidColorBrush x:Key="AudioControlBackgroundBrush" Color="#12FFFFFF" />
             <SolidColorBrush x:Key="AudioControlBorderBrush" Color="#22FFFFFF" />
             <SolidColorBrush x:Key="AudioRowHoverBrush" Color="#26FFFFFF" />
@@ -464,16 +463,16 @@
                           Placement="Bottom" HorizontalOffset="-108" VerticalOffset="4"
                           AllowsTransparency="True" StaysOpen="False">
             <Border Width="180" CornerRadius="10" Padding="5"
-                    Background="{DynamicResource AudioPopupBackgroundBrush}"
+                    Background="{DynamicResource PanelCardBackgroundBrush}"
                     BorderBrush="{DynamicResource PanelCardBorderBrush}" BorderThickness="1">
                 <StackPanel x:Name="PlayerSourceItems" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnPlayerSourceMenuKeyDown" />
             </Border>
         </primitives:Popup>
 
         <primitives:Popup x:Name="AudioDevicePopup"
-                          PlacementTarget="{Binding ElementName=AudioDeviceSelectorButton}"
+                          PlacementTarget="{Binding ElementName=Surface}"
                           Placement="Top"
-                          VerticalOffset="-6"
+                          HorizontalOffset="13"
                           AllowsTransparency="True"
                           PopupAnimation="Fade"
                           StaysOpen="False">
@@ -481,7 +480,7 @@
                     MaxHeight="240"
                     CornerRadius="10"
                     Padding="5"
-                    Background="{DynamicResource AudioPopupBackgroundBrush}"
+                    Background="{DynamicResource PanelCardBackgroundBrush}"
                     BorderBrush="{DynamicResource PanelCardBorderBrush}"
                     BorderThickness="1">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -502,7 +501,7 @@
             <Border Width="44"
                     CornerRadius="10"
                     Padding="6,10"
-                    Background="{DynamicResource AudioPopupBackgroundBrush}"
+                    Background="{DynamicResource PanelCardBackgroundBrush}"
                     BorderBrush="{DynamicResource PanelCardBorderBrush}"
                     BorderThickness="1"
                     MouseEnter="OnAppVolumePopupMouseEnter"

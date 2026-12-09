@@ -21,7 +21,7 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
     <ApplicationIcon>Assets\AppIcon\TuneBar.ico</ApplicationIcon>
-    <Version>1.0.17</Version>
+    <Version>1.0.18</Version>
     <StartupObject>TuneBar.App.Program</StartupObject>
   </PropertyGroup>
 

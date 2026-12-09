@@ -111,31 +111,32 @@ public sealed class PlaybackPanelAppearanceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AudioPopupsFollowTheSelectedCardColor(bool black)
+    [InlineData(false, 0.40)]
+    [InlineData(true, 0.65)]
+    [InlineData(true, 1)]
+    public void PopupsShareTheCardsColorAndOpacity(bool black, double opacity)
     {
         NativeTaskbarLyricsViewTriggerTests.RunSta(() =>
         {
             using var panel = new LyricsControlPanelWindow(_ => { }, _ => Task.FromResult(false));
-            panel.ConfigureMaterial(black, 1, 12);
+            panel.ConfigureMaterial(black, opacity, 12);
             var devicePopup = Assert.IsType<Border>(panel.AudioDevicePopup.Child);
             var volumePopup = Assert.IsType<Border>(panel.AppVolumePopup.Child);
+            var sourcePopup = Assert.IsType<Border>(panel.PlayerSourcePopup.Child);
             var card = Assert.IsType<SolidColorBrush>(panel.Surface.Background);
-            var popup = Assert.IsType<SolidColorBrush>(devicePopup.Background);
-            Assert.Same(popup, volumePopup.Background);
+            Assert.Same(card, devicePopup.Background);
+            Assert.Same(card, volumePopup.Background);
+            Assert.Same(card, sourcePopup.Background);
+            Assert.Same(panel.Surface, panel.AudioDevicePopup.PlacementTarget);
             Assert.Same(panel.Surface.BorderBrush, devicePopup.BorderBrush);
             Assert.Same(panel.Surface.BorderBrush, volumePopup.BorderBrush);
-            Assert.Equal((byte)255, popup.Color.A);
             if (SystemParameters.HighContrast)
             {
-                Assert.Equal(SystemColors.WindowColor, popup.Color);
+                Assert.Equal(SystemColors.WindowColor, card.Color);
                 return;
             }
 
-            Assert.InRange(Math.Abs(popup.Color.R - card.Color.R), 1, 6);
-            Assert.Equal(popup.Color.R, popup.Color.G);
-            Assert.Equal(popup.Color.G, popup.Color.B);
+            Assert.Equal((byte)Math.Round(255 * opacity), card.Color.A);
             var foreground = Assert.IsType<SolidColorBrush>(panel.TitleText.Foreground);
             Assert.Equal(black ? Colors.White : Colors.Black, foreground.Color);
             var control = Assert.IsType<SolidColorBrush>(panel.AudioDeviceSelectorButton.Background);

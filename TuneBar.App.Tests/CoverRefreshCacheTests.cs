@@ -93,6 +93,26 @@ public sealed class CoverRefreshCacheTests
     }
 
     [Fact]
+    public void CatalogArtworkSkipsNativeRechecksAndRetriesMissesWithBackoff()
+    {
+        var now = Start;
+        using var cache = new CoverRefreshCache(() => now, fromCatalog: true);
+        byte[] cover = [1, 2, 3];
+        var reads = 0;
+        Task<byte[]?> Read(CancellationToken _) => Task.FromResult(++reads == 1 ? null : cover);
+
+        cache.GetCover("A", "metadata", Read);
+        now = Start.AddSeconds(5);
+        Assert.Null(cache.GetCover("A", "metadata", Read).Bytes);
+        Assert.Equal(1, reads);
+        now = Start.AddSeconds(45);
+        cache.GetCover("A", "metadata", Read);
+        now = Start.AddMinutes(2);
+        Assert.Same(cover, cache.GetCover("A", "metadata", Read).Bytes);
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
     public async Task PendingReadIsNotDuplicatedAndMissedCheckpointsAreCoalesced()
     {
         var now = Start;

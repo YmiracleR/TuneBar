@@ -527,7 +527,6 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         if (highContrast)
         {
             Resources["PanelCardBackgroundBrush"] = SystemColors.WindowBrush;
-            Resources["AudioPopupBackgroundBrush"] = SystemColors.WindowBrush;
             Resources["PanelCardBorderBrush"] = SystemColors.WindowTextBrush;
             ApplyControlPalette(SystemColors.WindowTextColor);
             Resources["PanelForeground"] = SystemColors.WindowTextBrush;
@@ -548,8 +547,6 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         Resources["PanelLine"] = CreateFrozenBrush(Color.FromArgb(88, foreground.R, foreground.G, foreground.B));
         Resources["PanelButton"] = CreateFrozenBrush(foreground);
         Resources["PanelButtonText"] = CreateFrozenBrush(tint);
-        // The popup needs a solid surface even when the main card is translucent.
-        Resources["AudioPopupBackgroundBrush"] = CreateFrozenBrush(MixColors(tint, foreground, 0.02));
         ApplyControlPalette(foreground);
     }
 

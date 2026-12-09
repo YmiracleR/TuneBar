@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using TuneBar.Core.Abstractions;
 using TuneBar.Core.Models;
+using TuneBar.Core.Services;
 using TuneBar.Core.Utilities;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
@@ -181,6 +182,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
     private HashSet<string> _configuredCustomSources = new(StringComparer.OrdinalIgnoreCase);
     private string _lastQqMetadataDiagnosticsKey = string.Empty;
     private readonly CoverRefreshCache _coverCache = new();
+    private readonly CoverRefreshCache _catalogCoverCache = new(fromCatalog: true);
     private int _coverReadSequence;
     private string _lastCoverThumbnailDiagnosticsKey = string.Empty;
     private string _lastMediaPropertiesErrorKey = string.Empty;
@@ -490,6 +492,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
         _activeSessionCache.Clear();
         _manager = null;
         _coverCache.Dispose();
+        _catalogCoverCache.Dispose();
         _managerLock.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -567,8 +570,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
         string title = string.Empty;
         string artist = string.Empty;
         string album = string.Empty;
-        byte[]? coverImageBytes = null;
-        bool isCoverLoading = false;
+        IRandomAccessStreamReference? thumbnail = null;
         string? songId = null;
 
         try
@@ -594,13 +596,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
                 }
             }
 
-            (coverImageBytes, isCoverLoading) = GetCoverBytes(
-                sourceApp,
-                title,
-                artist,
-                album,
-                songId,
-                media?.Thumbnail);
+            thumbnail = media?.Thumbnail;
 
             // 从 Genres 流派元数据列表中解析播放器写入的 SongId (例如网易云 NCM-, QQ音乐 QQ-)
             if (media?.Genres != null && sourceApp.Equals("QQMusic", StringComparison.OrdinalIgnoreCase))
@@ -659,6 +655,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
             new SmtcTimelineSample(position, timeline.EndTime, timeline.LastUpdatedTime), nowUtc, out var trackChanged);
         if (trackChanged) _timelineStrategyRegistry.Reset();
         if (!timelineIsCurrent) track = track with { Duration = TimeSpan.Zero };
+        var (coverImageBytes, isCoverLoading) = GetCoverBytes(track, thumbnail);
 
         var diagnostics = new SmtcTimelineDiagnostics(
             CapturedAtUtc: nowUtc,
@@ -702,6 +699,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
     private PlaybackSnapshot BuildNoPlaybackSnapshot()
     {
         _coverCache.Reset();
+        _catalogCoverCache.Reset();
         _trackTimeline.Reset();
         PublishFallbackDiagnostics(string.Empty, string.Empty, string.Empty, string.Empty);
         return new PlaybackSnapshot(false, TimeSpan.Zero, null);
@@ -1141,16 +1139,12 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
     }
 
     private (byte[]? Bytes, bool IsLoading) GetCoverBytes(
-        string sourceApp,
-        string title,
-        string artist,
-        string album,
-        string? songId,
+        TrackInfo track,
         IRandomAccessStreamReference? thumbnail)
     {
-        var metadataKey = CoverIdentity.FromMetadata(sourceApp, songId, title, artist, album);
+        var metadataKey = CoverIdentity.FromTrack(track);
         // A player may briefly reuse its previous SongId while publishing a new title or album.
-        var refreshMetadataKey = CoverIdentity.FromMetadata(sourceApp, null, title, artist, album);
+        var refreshMetadataKey = CoverIdentity.FromMetadata(track.SourceApp, null, track.Title, track.Artist, track.Album);
         var thumbnailState = thumbnail is null ? "Missing" : "Provided";
         var thumbnailDiagnosticsKey = $"{metadataKey}|{refreshMetadataKey}|{thumbnailState}";
         if (!string.Equals(thumbnailDiagnosticsKey, _lastCoverThumbnailDiagnosticsKey, StringComparison.Ordinal))
@@ -1159,9 +1153,15 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
             Log.Diagnostic("COVER-SMTC", $"Thumbnail{thumbnailState} Track='{ToLogValue(metadataKey)}'");
         }
 
-        return _coverCache.GetCover(metadataKey, refreshMetadataKey, thumbnail is null
+        var native = _coverCache.GetCover(metadataKey, refreshMetadataKey, thumbnail is null
             ? null
             : cancellationToken => ReadCoverForCacheAsync(metadataKey, thumbnail, cancellationToken));
+        var catalog = _catalogCoverCache.GetCover(metadataKey, refreshMetadataKey,
+            native.Bytes is null && !native.IsLoading && track.SourceApp.Equals("QQMusic", StringComparison.OrdinalIgnoreCase)
+                ? cancellationToken => QqMusicCoverLookup.FetchAsync(track, cancellationToken)
+                : null);
+        var artwork = native.Bytes ?? catalog.Bytes;
+        return (artwork, artwork is null && (native.IsLoading || catalog.IsLoading));
     }
 
     private async Task<byte[]?> ReadCoverForCacheAsync(

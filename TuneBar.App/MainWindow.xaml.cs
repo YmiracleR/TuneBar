@@ -830,9 +830,9 @@ public partial class MainWindow : Window, IDisposable
         var idleIcon = snapshot.Track is null ? ResolvePlaybackSourceBadge().IconDataUri ?? string.Empty : null;
         var isSameRequestedTrack = !_coverVisualTransition.Begin(coverIdentity);
         var isCurrentTrackVisual = _coverVisualTransition.IsVisualFor(coverIdentity);
-        var hasSmtcCover = snapshot.CoverImageBytes is { Length: > 0 };
-        if (hasSmtcCover && !_coverVisualTransition.AcceptArtwork(coverIdentity, snapshot.CoverImageBytes!)) return;
-        if (!hasSmtcCover && isSameRequestedTrack && isCurrentTrackVisual &&
+        var hasArtwork = snapshot.CoverImageBytes is { Length: > 0 };
+        if (hasArtwork && !_coverVisualTransition.AcceptArtwork(coverIdentity, snapshot.CoverImageBytes!)) return;
+        if (!hasArtwork && isSameRequestedTrack && isCurrentTrackVisual &&
             (idleIcon is null || idleIcon == _currentCoverFallbackIconDataUri))
         {
             return;
@@ -842,7 +842,7 @@ public partial class MainWindow : Window, IDisposable
         {
             _currentCoverDataUri = BuildCoverDataUri(bytes);
             _currentCoverFallbackIconDataUri = string.Empty;
-            LogCoverVisualState(coverIdentity, "SMTC", bytes.Length, DetectImageMimeType(bytes));
+            LogCoverVisualState(coverIdentity, "Artwork", bytes.Length, DetectImageMimeType(bytes));
             PushCoverToView();
             return;
         }

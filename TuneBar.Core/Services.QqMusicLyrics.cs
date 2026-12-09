@@ -199,7 +199,8 @@ internal sealed record QqMusicSearchSong(
     string Title,
     IReadOnlyList<string> Artists,
     string Album,
-    TimeSpan Duration);
+    TimeSpan Duration,
+    string AlbumMid);
 
 /// <summary>
 /// QQ 音乐响应到领域模型的纯映射逻辑，不涉及网络，便于回归测试。
@@ -254,11 +255,37 @@ internal static partial class QqMusicResponseMapper
                     ReadText(item, "songname"),
                     ReadArtists(item),
                     ReadText(item, "albumname"),
-                    ReadSeconds(item, "interval")));
+                    ReadSeconds(item, "interval"),
+                    ReadText(item, "albummid")));
             }
 
             return songs;
         }
+    }
+
+    public static IReadOnlyList<QqMusicSearchSong> MapDesktopSearchResponse(string? json)
+    {
+        using var document = ParseResponse(json);
+        EnsureSuccess(document.RootElement);
+        if (!TryGetProperty(document.RootElement, "search", out var search)) return [];
+        EnsureSuccess(search);
+        if (!TryGetProperty(search, "data", out var data) ||
+            !TryGetProperty(data, "body", out var body) ||
+            !TryGetProperty(body, "song", out var songs) ||
+            !TryGetProperty(songs, "list", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var results = new List<QqMusicSearchSong>();
+        foreach (var item in list.EnumerateArray())
+        {
+            var id = ReadText(item, "id");
+            if (!IsUsableSongId(id) || !TryGetProperty(item, "album", out var album)) continue;
+            results.Add(new QqMusicSearchSong(id, ReadText(item, "mid"), ReadText(item, "title"),
+                ReadArtists(item), ReadText(album, "name"), ReadSeconds(item, "interval"), ReadText(album, "mid")));
+        }
+        return results;
     }
 
     public static RawLyricPayload? MapLyricDownload(SourceTrackCandidate candidate, string? response)
@@ -437,7 +464,7 @@ internal static partial class QqMusicResponseMapper
                 (IsUsableSongId(requestedId) ? id == requestedId.Trim() : mid == requestedId.Trim()))
             {
                 return new QqMusicSearchSong(id, mid, ReadText(item, "songname"), ReadArtists(item),
-                    ReadText(item, "albumname"), ReadSeconds(item, "interval"));
+                    ReadText(item, "albumname"), ReadSeconds(item, "interval"), ReadText(item, "albummid"));
             }
         }
 

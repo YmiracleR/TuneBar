@@ -5,12 +5,14 @@ namespace TuneBar.App;
 
 internal sealed class CoverRefreshCache : IDisposable
 {
-    private static readonly TimeSpan[] RecheckDelays =
+    private static readonly TimeSpan[] NativeRecheckDelays =
         [TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1500), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5)];
-    private static readonly TimeSpan MissingCoverRetryInterval = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
     private readonly object _gate = new();
     private readonly Func<DateTimeOffset> _utcNow;
+    private readonly TimeSpan[] _recheckDelays;
+    private readonly TimeSpan _missingCoverRetryInterval;
+    private readonly TimeSpan _readTimeout;
+    private readonly string _logCategory;
     private string _identity = string.Empty;
     private string _metadataIdentity = string.Empty;
     private byte[]? _bytes;
@@ -23,7 +25,16 @@ internal sealed class CoverRefreshCache : IDisposable
     private CancellationTokenSource? _readCancellation;
     private bool _disposed;
 
-    internal CoverRefreshCache(Func<DateTimeOffset>? utcNow = null) => _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+    internal CoverRefreshCache(
+        Func<DateTimeOffset>? utcNow = null,
+        bool fromCatalog = false)
+    {
+        _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        _recheckDelays = fromCatalog ? [] : NativeRecheckDelays;
+        _missingCoverRetryInterval = TimeSpan.FromSeconds(fromCatalog ? 45 : 5);
+        _readTimeout = TimeSpan.FromSeconds(fromCatalog ? 22 : 5);
+        _logCategory = fromCatalog ? "COVER-QQ" : "COVER-SMTC";
+    }
 
     internal (byte[]? Bytes, bool IsLoading) GetCover(
         string identity,
@@ -45,15 +56,15 @@ internal sealed class CoverRefreshCache : IDisposable
                 _trackChangedUtc = now;
             }
 
-            var recheckDue = _nextRecheck < RecheckDelays.Length && now >= _trackChangedUtc + RecheckDelays[_nextRecheck];
+            var recheckDue = _nextRecheck < _recheckDelays.Length && now >= _trackChangedUtc + _recheckDelays[_nextRecheck];
             var missingRetryDue = _bytes is null && now >= _nextMissingRetryUtc;
             if (read is not null && _readCancellation is null && (!_hasRead || recheckDue || missingRetryDue))
             {
                 _hasRead = true;
                 // Coalesce missed checkpoints after a slow read or suspended polling.
-                while (_nextRecheck < RecheckDelays.Length && now >= _trackChangedUtc + RecheckDelays[_nextRecheck])
+                while (_nextRecheck < _recheckDelays.Length && now >= _trackChangedUtc + _recheckDelays[_nextRecheck])
                     _nextRecheck++;
-                cancellation = new CancellationTokenSource(ReadTimeout);
+                cancellation = new CancellationTokenSource(_readTimeout);
                 _readCancellation = cancellation;
             }
 
@@ -62,7 +73,7 @@ internal sealed class CoverRefreshCache : IDisposable
         }
 
         if (cancellation is not null)
-            TaskObserver.Observe(ReadAsync(read!, generation, cancellation), "SMTC cover refresh");
+            TaskObserver.Observe(ReadAsync(read!, generation, cancellation), $"{_logCategory} refresh");
         return snapshot;
     }
 
@@ -81,7 +92,7 @@ internal sealed class CoverRefreshCache : IDisposable
                 {
                     _bytes = bytes;
                     _hash = hash;
-                    Log.Diagnostic("COVER-SMTC", $"ArtworkUpdated Generation={generation} Hash='{hash}'");
+                    Log.Diagnostic(_logCategory, $"ArtworkUpdated Generation={generation} Hash='{hash}'");
                 }
             }
         }
@@ -92,7 +103,7 @@ internal sealed class CoverRefreshCache : IDisposable
                 if (ReferenceEquals(cancellation, _readCancellation))
                 {
                     _readCancellation = null;
-                    _nextMissingRetryUtc = _utcNow() + MissingCoverRetryInterval;
+                    _nextMissingRetryUtc = _utcNow() + _missingCoverRetryInterval;
                 }
                 cancellation.Dispose();
             }
