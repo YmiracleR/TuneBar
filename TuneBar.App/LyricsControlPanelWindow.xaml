@@ -123,6 +123,16 @@
     </Window.Resources>
 
     <Grid x:Name="VisualRoot" Opacity="0">
+        <Canvas x:Name="Backdrop" IsHitTestVisible="False" Visibility="Collapsed">
+            <Canvas.Clip>
+                <RectangleGeometry x:Name="BackdropClip" />
+            </Canvas.Clip>
+            <Image x:Name="BackdropImage" Stretch="Fill">
+                <Image.Effect>
+                    <BlurEffect x:Name="BackdropBlur" RenderingBias="Performance" />
+                </Image.Effect>
+            </Image>
+        </Canvas>
         <Border x:Name="Surface"
                 CornerRadius="12"
                 Padding="13,12"
@@ -470,9 +480,9 @@
         </primitives:Popup>
 
         <primitives:Popup x:Name="AudioDevicePopup"
-                          PlacementTarget="{Binding ElementName=Surface}"
+                          PlacementTarget="{Binding ElementName=AudioDeviceSelectorButton}"
                           Placement="Top"
-                          HorizontalOffset="13"
+                          VerticalOffset="-6"
                           AllowsTransparency="True"
                           PopupAnimation="Fade"
                           StaysOpen="False">

@@ -3,6 +3,7 @@
   const panelMaterialDefaults = Object.freeze({
     embeddedPanelCornerRadius: 12,
     embeddedPanelTintOpacity: 0.65,
+    embeddedPanelBlurAmount: 24,
     useBlackPanelBackground: false,
     floatingPanelBrightness: 0.25,
     floatingPanelTintOpacity: 0.55,
@@ -43,6 +44,7 @@
         coverPosition: nextState?.coverPosition === "Right" ? "Right" : "Left",
         embeddedPanelCornerRadius: boundedNumber(nextState?.embeddedPanelCornerRadius, 0, 32, panelMaterialDefaults.embeddedPanelCornerRadius),
         embeddedPanelTintOpacity: boundedNumber(nextState?.embeddedPanelTintOpacity, 0.1, 1, panelMaterialDefaults.embeddedPanelTintOpacity),
+        embeddedPanelBlurAmount: boundedNumber(nextState?.embeddedPanelBlurAmount, 0, 64, panelMaterialDefaults.embeddedPanelBlurAmount),
         useBlackPanelBackground: nextState?.useBlackPanelBackground === true,
         useRoundedProgressCover: nextState?.useRoundedProgressCover === true,
         coverProgressColor: /^#[0-9a-f]{6}$/i.test(nextState?.coverProgressColor) ? nextState.coverProgressColor : "#20D6A0",

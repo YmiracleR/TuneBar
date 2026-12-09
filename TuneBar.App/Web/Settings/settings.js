@@ -2082,7 +2082,7 @@
     function applySettingLocally(key, value) {
       const previousCornerRadius = state.coverCornerRadius;
       state[key] = value;
-      if (key === "floatingPanelBlurAmount")
+      if (key === "floatingPanelBlurAmount" || key === "embeddedPanelBlurAmount")
         state[key] = Number.isFinite(Number(value)) ? Math.min(64, Math.max(0, Number(value))) : window.taskbarLyricsSettingsState.panelMaterialDefaults[key];
       if (["floatingPanelBrightness", "floatingPanelTintOpacity"].includes(key))
         state[key] = Number.isFinite(Number(value)) ? Math.min(1, Math.max(0, Number(value))) : window.taskbarLyricsSettingsState.panelMaterialDefaults[key];

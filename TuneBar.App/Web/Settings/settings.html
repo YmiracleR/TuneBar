@@ -211,6 +211,14 @@
                           </div>
                         </div>
                         <div class="window-mode-setting-row panel-material-setting" data-embedded-only="" data-depends="enableControlPanel">
+                          <label class="window-mode-setting-copy" for="embeddedPanelBlurAmount"><strong>{{UI_PanelBackdropBlur}}</strong><small id="panelBackdropBlurHint">{{UI_PanelBackdropBlurHint}}</small></label>
+                          <div class="slider-number-control panel-material-value">
+                            <input type="range" min="0" max="64" step="1" data-setting="embeddedPanelBlurAmount" aria-label="{{UI_PanelBackdropBlur}}" aria-describedby="panelBackdropBlurHint">
+                            <label class="unit-input compact-number-input"><input id="embeddedPanelBlurAmount" type="number" min="0" max="64" step="1" data-setting="embeddedPanelBlurAmount" aria-label="{{UI_PanelBackdropBlur}}" aria-describedby="panelBackdropBlurHint"><span>px</span></label>
+                            <button class="btn ghost small" type="button" data-reset-panel-material="embeddedPanelBlurAmount" aria-label="{{UI_RestoreDefaults}} · {{UI_PanelBackdropBlur}}">{{UI_RestoreDefaults}}</button>
+                          </div>
+                        </div>
+                        <div class="window-mode-setting-row panel-material-setting" data-embedded-only="" data-depends="enableControlPanel">
                           <label class="window-mode-setting-copy" for="embeddedPanelCornerRadius"><strong>{{UI_PanelCornerRadius}}</strong></label>
                           <div class="slider-number-control panel-material-value">
                             <input type="range" min="0" max="32" step="1" data-setting="embeddedPanelCornerRadius" aria-label="{{UI_PanelCornerRadius}}">

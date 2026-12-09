@@ -70,6 +70,7 @@ internal readonly record struct AppSettingsChangeSet(
             current.ControlPanelTriggerLyrics != next.ControlPanelTriggerLyrics ||
             current.EmbeddedPanelCornerRadius != next.EmbeddedPanelCornerRadius ||
             current.EmbeddedPanelTintOpacity != next.EmbeddedPanelTintOpacity ||
+            current.EmbeddedPanelBlurAmount != next.EmbeddedPanelBlurAmount ||
             current.UseBlackPanelBackground != next.UseBlackPanelBackground ||
             current.CoverPosition != next.CoverPosition ||
             current.CoverSize != next.CoverSize ||

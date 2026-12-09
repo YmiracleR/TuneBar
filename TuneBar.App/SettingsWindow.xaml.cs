@@ -560,6 +560,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             ControlPanelTriggerLyrics = _settings.ControlPanelTriggerLyrics,
             EmbeddedPanelCornerRadius = _settings.EmbeddedPanelCornerRadius,
             EmbeddedPanelTintOpacity = _settings.EmbeddedPanelTintOpacity,
+            EmbeddedPanelBlurAmount = _settings.EmbeddedPanelBlurAmount,
             UseBlackPanelBackground = _settings.UseBlackPanelBackground,
             UseRoundedProgressCover = _settings.UseRoundedProgressCover,
             CoverProgressColor = _settings.CoverProgressColor,
@@ -834,6 +835,9 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             case "embeddedPanelTintOpacity":
                 _settings.EmbeddedPanelTintOpacity = ReadDouble(element, _settings.EmbeddedPanelTintOpacity);
                 break;
+            case "embeddedPanelBlurAmount":
+                _settings.EmbeddedPanelBlurAmount = ReadDouble(element, _settings.EmbeddedPanelBlurAmount);
+                break;
             case "useBlackPanelBackground":
                 _settings.UseBlackPanelBackground = ReadBool(element, _settings.UseBlackPanelBackground);
                 break;
@@ -954,6 +958,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         return key is
             "embeddedPanelCornerRadius" or
             "embeddedPanelTintOpacity" or
+            "embeddedPanelBlurAmount" or
             "useBlackPanelBackground" or
             "coverCornerRadius" or
             "lyricsLayoutScalePercent" or
@@ -1214,6 +1219,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         target.ControlPanelTriggerLyrics = source.ControlPanelTriggerLyrics;
         target.EmbeddedPanelCornerRadius = source.EmbeddedPanelCornerRadius;
         target.EmbeddedPanelTintOpacity = source.EmbeddedPanelTintOpacity;
+        target.EmbeddedPanelBlurAmount = source.EmbeddedPanelBlurAmount;
         target.UseBlackPanelBackground = source.UseBlackPanelBackground;
         target.UseRoundedProgressCover = source.UseRoundedProgressCover;
         target.CoverProgressColor = source.CoverProgressColor;
@@ -1299,6 +1305,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         public bool ControlPanelTriggerLyrics { get; set; }
         public double EmbeddedPanelCornerRadius { get; set; }
         public double EmbeddedPanelTintOpacity { get; set; }
+        public double EmbeddedPanelBlurAmount { get; set; }
         public bool UseBlackPanelBackground { get; set; }
         public bool UseRoundedProgressCover { get; set; }
         public string CoverProgressColor { get; set; } = AppSettings.DefaultCoverProgressColor;

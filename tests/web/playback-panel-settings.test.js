@@ -134,9 +134,9 @@ describe("playback panel settings in the current settings page", () => {
   it("bounds and resets each material setting independently", () => openSettings(({ window, messages }) => {
     const { document } = window;
     expect(document.querySelector('[data-setting="embeddedPanelBrightness"]')).toBeNull();
-    expect(document.querySelector('[data-setting="embeddedPanelBlurAmount"]')).toBeNull();
     const values = [
       ["embeddedPanelTintOpacity", "0", 0.1, "10", 0.65, "65"],
+      ["embeddedPanelBlurAmount", "90", 64, "64", 24, "24"],
       ["embeddedPanelCornerRadius", "40", 32, "32", 12, "12"]
     ];
     for (const [key, input, bounded, displayed] of values) {
@@ -163,7 +163,7 @@ describe("playback panel settings in the current settings page", () => {
     black.closest("label").click();
     expect(black.checked).toBe(true);
     expect(messages.at(-1).payload).toEqual({ key, value: true });
-    Object.assign(settings, { [key]: true, embeddedPanelTintOpacity: 0.8, embeddedPanelCornerRadius: 20 });
+    Object.assign(settings, { [key]: true, embeddedPanelTintOpacity: 0.8, embeddedPanelCornerRadius: 20, embeddedPanelBlurAmount: 40 });
     loadSavedSettings();
     expect(black.checked).toBe(true);
 
@@ -173,6 +173,7 @@ describe("playback panel settings in the current settings page", () => {
     expect(white.checked).toBe(true);
     expect(window.document.getElementById("embeddedPanelTintOpacity").value).toBe("80");
     expect(window.document.getElementById("embeddedPanelCornerRadius").value).toBe("20");
+    expect(window.document.getElementById("embeddedPanelBlurAmount").value).toBe("40");
   }));
 });
 

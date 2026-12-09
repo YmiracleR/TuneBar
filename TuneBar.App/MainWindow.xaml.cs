@@ -281,7 +281,8 @@ public partial class MainWindow : Window, IDisposable
         RootBorder.Background = Media.Brushes.Transparent;
         RootBorder.BorderBrush = Media.Brushes.Transparent;
         RootBorder.BorderThickness = new Thickness(0);
-        _controlPanelWindow?.ConfigureMaterial(settings.UseBlackPanelBackground, settings.EmbeddedPanelTintOpacity, settings.EmbeddedPanelCornerRadius);
+        _controlPanelWindow?.ConfigureMaterial(settings.UseBlackPanelBackground, settings.EmbeddedPanelTintOpacity,
+            settings.EmbeddedPanelCornerRadius, settings.EmbeddedPanelBlurAmount);
     }
 
     private void ApplyHostLayout(LyricsLayoutMetrics metrics)
@@ -386,7 +387,8 @@ public partial class MainWindow : Window, IDisposable
             OpenCurrentPlayer);
         panel.Hiding += OnControlPanelHiding;
         panel.Hidden += OnControlPanelHidden;
-        panel.ConfigureMaterial(_currentSettings.UseBlackPanelBackground, _currentSettings.EmbeddedPanelTintOpacity, _currentSettings.EmbeddedPanelCornerRadius);
+        panel.ConfigureMaterial(_currentSettings.UseBlackPanelBackground, _currentSettings.EmbeddedPanelTintOpacity,
+            _currentSettings.EmbeddedPanelCornerRadius, _currentSettings.EmbeddedPanelBlurAmount);
         return panel;
     }
 

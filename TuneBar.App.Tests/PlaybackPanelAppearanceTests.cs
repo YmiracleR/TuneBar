@@ -119,7 +119,7 @@ public sealed class PlaybackPanelAppearanceTests
         NativeTaskbarLyricsViewTriggerTests.RunSta(() =>
         {
             using var panel = new LyricsControlPanelWindow(_ => { }, _ => Task.FromResult(false));
-            panel.ConfigureMaterial(black, opacity, 12);
+            panel.ConfigureMaterial(black, opacity, 12, blurAmount: 0);
             var devicePopup = Assert.IsType<Border>(panel.AudioDevicePopup.Child);
             var volumePopup = Assert.IsType<Border>(panel.AppVolumePopup.Child);
             var sourcePopup = Assert.IsType<Border>(panel.PlayerSourcePopup.Child);
@@ -127,7 +127,7 @@ public sealed class PlaybackPanelAppearanceTests
             Assert.Same(card, devicePopup.Background);
             Assert.Same(card, volumePopup.Background);
             Assert.Same(card, sourcePopup.Background);
-            Assert.Same(panel.Surface, panel.AudioDevicePopup.PlacementTarget);
+            Assert.Same(panel.AudioDeviceSelectorButton, panel.AudioDevicePopup.PlacementTarget);
             Assert.Same(panel.Surface.BorderBrush, devicePopup.BorderBrush);
             Assert.Same(panel.Surface.BorderBrush, volumePopup.BorderBrush);
             if (SystemParameters.HighContrast)

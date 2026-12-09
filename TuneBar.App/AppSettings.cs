@@ -272,7 +272,9 @@ public sealed class AppSettings
     public bool GetEnableControlPanel() => UseFloatingWindow ? EnableFloatingControlPanel : EnableControlPanel;
 
     public const double DefaultEmbeddedPanelTintOpacity = 0.65;
+    public const double DefaultEmbeddedPanelBlurAmount = 24;
     public const double DefaultEmbeddedPanelCornerRadius = 12;
+    internal const double MaxEmbeddedPanelBlurAmount = 64;
     internal const double MaxEmbeddedPanelCornerRadius = 32;
     public const double DefaultFloatingPanelBrightness = 0.25;
     public const double DefaultFloatingPanelTintOpacity = 0.55;
@@ -291,6 +293,12 @@ public sealed class AppSettings
     } = DefaultEmbeddedPanelTintOpacity;
 
     public bool UseBlackPanelBackground { get; set; }
+
+    public double EmbeddedPanelBlurAmount
+    {
+        get;
+        set => field = double.IsFinite(value) ? Math.Clamp(value, 0, MaxEmbeddedPanelBlurAmount) : DefaultEmbeddedPanelBlurAmount;
+    } = DefaultEmbeddedPanelBlurAmount;
 
     public double FloatingPanelBlurAmount
     {
@@ -550,6 +558,7 @@ public sealed class AppSettings
             EnableControlPanel = defaults.EnableControlPanel;
             EmbeddedPanelCornerRadius = defaults.EmbeddedPanelCornerRadius;
             EmbeddedPanelTintOpacity = defaults.EmbeddedPanelTintOpacity;
+            EmbeddedPanelBlurAmount = defaults.EmbeddedPanelBlurAmount;
             UseBlackPanelBackground = defaults.UseBlackPanelBackground;
             ControlPanelTriggerMethod = defaults.ControlPanelTriggerMethod;
             ControlPanelTriggerCover = defaults.ControlPanelTriggerCover;

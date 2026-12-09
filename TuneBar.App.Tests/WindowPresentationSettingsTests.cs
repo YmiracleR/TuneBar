@@ -62,6 +62,7 @@ public sealed class WindowPresentationSettingsTests
             UseBlackPanelBackground = true,
             EmbeddedPanelCornerRadius = 18,
             EmbeddedPanelTintOpacity = 0.6,
+            EmbeddedPanelBlurAmount = 48,
             FontSize = 20,
             CoverSize = 44,
             CoverCornerRadius = 9,
@@ -76,7 +77,7 @@ public sealed class WindowPresentationSettingsTests
             ? ["FloatingWindowWidth", "FloatingLyricsLayoutScalePercent", "EnableFloatingControlPanel", "ShowFloatingBackground", "ForceAlwaysOnTop", "FloatingWindowLayer",
                 "FloatingPanelBlurAmount", "FloatingPanelBrightness", "FloatingPanelTintOpacity"]
             : ["WindowWidth", "LyricsLayoutScalePercent", "EnableControlPanel", "HorizontalAnchor", "XOffset", "YOffset",
-                "UseBlackPanelBackground", "EmbeddedPanelCornerRadius", "EmbeddedPanelTintOpacity"];
+                "UseBlackPanelBackground", "EmbeddedPanelCornerRadius", "EmbeddedPanelTintOpacity", "EmbeddedPanelBlurAmount"];
         settings.ResetWindowPresentation(floating);
         foreach (var property in JsonSerializer.SerializeToElement(settings).EnumerateObject())
         {

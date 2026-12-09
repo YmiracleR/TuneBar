@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using TuneBar.Core.Models;
 using TuneBar.Core.Services;
@@ -20,6 +21,7 @@ using FontFamily = System.Windows.Media.FontFamily;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Image = System.Windows.Controls.Image;
 using Button = System.Windows.Controls.Button;
+using Drawing = System.Drawing;
 
 namespace TuneBar.App;
 
@@ -74,6 +76,8 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
     private CancellationTokenSource? _showCancellation;
     private double _tintOpacity = AppSettings.DefaultEmbeddedPanelTintOpacity;
     private double _cornerRadius = AppSettings.DefaultEmbeddedPanelCornerRadius;
+    private double _blurAmount = AppSettings.DefaultEmbeddedPanelBlurAmount;
+    private Drawing.Rectangle _backdropDisplayBounds;
     private bool _useBlackBackground;
 
     internal bool IsOpening { get; private set; }
@@ -378,13 +382,76 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         _hoverTimer.Start();
     }
 
-    internal void ConfigureMaterial(bool useBlackBackground, double tintOpacity, double cornerRadius)
+    internal void ConfigureMaterial(bool useBlackBackground, double tintOpacity, double cornerRadius, double blurAmount)
     {
-        if (_disposed || (_useBlackBackground, _tintOpacity, _cornerRadius) == (useBlackBackground, tintOpacity, cornerRadius)) return;
+        if (_disposed || (_useBlackBackground, _tintOpacity, _cornerRadius, _blurAmount) ==
+            (useBlackBackground, tintOpacity, cornerRadius, blurAmount)) return;
         _useBlackBackground = useBlackBackground;
         _tintOpacity = tintOpacity;
         _cornerRadius = cornerRadius;
+        _blurAmount = blurAmount;
         ApplyMaterial();
+    }
+
+    private void UpdateBackdrop()
+    {
+        BackdropBlur.Radius = _blurAmount;
+        BackdropClip.RadiusX = BackdropClip.RadiusY = _cornerRadius;
+        if (SystemParameters.HighContrast || _tintOpacity >= 1 || _blurAmount <= 0 || IsClosing)
+        {
+            Backdrop.Visibility = Visibility.Collapsed;
+            BackdropImage.Source = null;
+            return;
+        }
+
+        if (BackdropImage.Source is null && !_backdropDisplayBounds.IsEmpty)
+            CaptureBackdrop();
+        Backdrop.Visibility = BackdropImage.Source is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void CaptureBackdrop()
+    {
+        var card = NativeWindowInteraction.GetScreenBounds(this);
+        if (card.IsEmpty) return;
+
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var padding = (int)Math.Ceiling(AppSettings.MaxEmbeddedPanelBlurAmount * scale);
+        var area = new Drawing.Rectangle((int)card.X, (int)card.Y, (int)Math.Round(card.Width), (int)Math.Round(card.Height));
+        area.Inflate(padding, padding);
+        var capture = Drawing.Rectangle.Intersect(area, _backdropDisplayBounds);
+        if (capture.Width <= 0 || capture.Height <= 0) return;
+
+        try
+        {
+            const Drawing.Imaging.PixelFormat format = Drawing.Imaging.PixelFormat.Format32bppRgb;
+            using var bitmap = new Drawing.Bitmap(capture.Width, capture.Height, format);
+            using (var graphics = Drawing.Graphics.FromImage(bitmap))
+            {
+                // SourceCopy skips layered windows, including this card during a live preview.
+                graphics.CopyFromScreen(capture.Location, Drawing.Point.Empty, capture.Size, Drawing.CopyPixelOperation.SourceCopy);
+            }
+
+            var image = new WriteableBitmap(capture.Width, capture.Height, 96, 96, PixelFormats.Bgr32, null);
+            var pixels = bitmap.LockBits(new Drawing.Rectangle(Drawing.Point.Empty, capture.Size), Drawing.Imaging.ImageLockMode.ReadOnly, format);
+            try
+            {
+                image.WritePixels(new Int32Rect(0, 0, capture.Width, capture.Height), pixels.Scan0,
+                    pixels.Stride * pixels.Height, pixels.Stride, 0, 0);
+            }
+            finally { bitmap.UnlockBits(pixels); }
+
+            image.Freeze();
+            Canvas.SetLeft(BackdropImage, (capture.Left - card.Left) / scale);
+            Canvas.SetTop(BackdropImage, (capture.Top - card.Top) / scale);
+            BackdropImage.Width = capture.Width / scale;
+            BackdropImage.Height = capture.Height / scale;
+            BackdropClip.Rect = new Rect(0, 0, ActualWidth, ActualHeight);
+            BackdropImage.Source = image;
+        }
+        catch (ExternalException exception)
+        {
+            Log.Diagnostic("CONTROL_PANEL", $"Backdrop unavailable: 0x{exception.HResult:X}");
+        }
     }
 
     private void OnHoverTick(object? sender, EventArgs e)
@@ -438,6 +505,10 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
             var width = (int)Math.Round(size.Width);
             var height = (int)Math.Round(size.Height);
             TaskbarNativeMethods.SetWindowPos(hwnd, new IntPtr(-1) /* HWND_TOPMOST */, x, y, width, height, TaskbarNativeMethods.SWP_NOACTIVATE);
+            var monitor = display.Bounds;
+            _backdropDisplayBounds = new Drawing.Rectangle(monitor.Left, monitor.Top, monitor.Width, monitor.Height);
+            BackdropImage.Source = null;
+            UpdateBackdrop();
             RefreshAudioOutputDevices();
             RefreshAppVolume();
             NativeWindowInteraction.SetClickThrough(hwnd, false);
@@ -499,6 +570,9 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         FloatingPanelAnimation.Fade(VisualRoot, visible: false, immediate: true);
         if (!IsVisible) return;
         Hide();
+        BackdropImage.Source = null;
+        Backdrop.Visibility = Visibility.Collapsed;
+        _backdropDisplayBounds = Drawing.Rectangle.Empty;
         IsClosing = false;
         Hidden?.Invoke(this, EventArgs.Empty);
         App.ScheduleWorkingSetTrim();
@@ -524,6 +598,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         if (_disposed) return;
         var highContrast = SystemParameters.HighContrast;
         Surface.CornerRadius = new CornerRadius(_cornerRadius);
+        UpdateBackdrop();
         if (highContrast)
         {
             Resources["PanelCardBackgroundBrush"] = SystemColors.WindowBrush;
@@ -947,6 +1022,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         PlayerSourcePopup.IsOpen = false;
         AudioDevicePopup.IsOpen = false;
         AppVolumePopup.IsOpen = false;
+        BackdropImage.Source = null;
         if (_vinylStarted) { _vinylStoryboard.Stop(this); _vinylStarted = false; _vinylRotating = false; }
         FloatingPanelAnimation.Fade(VisualRoot, visible: false, immediate: true);
         SourceInitialized -= OnSourceInitialized; Deactivated -= OnDeactivated;
