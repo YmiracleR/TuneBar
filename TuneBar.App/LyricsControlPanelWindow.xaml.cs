@@ -7,7 +7,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using TuneBar.Core.Models;
 using TuneBar.Core.Services;
@@ -386,6 +385,11 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
     {
         if (_disposed || (_useBlackBackground, _tintOpacity, _cornerRadius, _blurAmount) ==
             (useBlackBackground, tintOpacity, cornerRadius, blurAmount)) return;
+        if ((_useBlackBackground, _tintOpacity, _cornerRadius) != (useBlackBackground, tintOpacity, cornerRadius))
+        {
+            AudioDeviceBackdrop.Clear();
+            AppVolumeBackdrop.Clear();
+        }
         _useBlackBackground = useBlackBackground;
         _tintOpacity = tintOpacity;
         _cornerRadius = cornerRadius;
@@ -393,65 +397,35 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         ApplyMaterial();
     }
 
-    private void UpdateBackdrop()
-    {
-        BackdropBlur.Radius = _blurAmount;
-        BackdropClip.RadiusX = BackdropClip.RadiusY = _cornerRadius;
-        if (SystemParameters.HighContrast || _tintOpacity >= 1 || _blurAmount <= 0 || IsClosing)
-        {
-            Backdrop.Visibility = Visibility.Collapsed;
-            BackdropImage.Source = null;
-            return;
-        }
+    private double EffectiveBackdropRadius =>
+        SystemParameters.HighContrast || _tintOpacity >= 1 || IsClosing ? 0 : _blurAmount;
 
-        if (BackdropImage.Source is null && !_backdropDisplayBounds.IsEmpty)
-            CaptureBackdrop();
-        Backdrop.Visibility = BackdropImage.Source is null ? Visibility.Collapsed : Visibility.Visible;
+    private void UpdateBackdrops()
+    {
+        Backdrop.Update(Surface, _backdropDisplayBounds, EffectiveBackdropRadius, _cornerRadius);
+        UpdateAudioPopupBackdrop(AudioDevicePopup);
+        UpdateAudioPopupBackdrop(AppVolumePopup);
     }
 
-    private void CaptureBackdrop()
+    private void OnAudioPopupOpened(object? sender, EventArgs e)
     {
-        var card = NativeWindowInteraction.GetScreenBounds(this);
-        if (card.IsEmpty) return;
+        if (sender is Popup popup)
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => UpdateAudioPopupBackdrop(popup));
+    }
 
-        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        var padding = (int)Math.Ceiling(AppSettings.MaxEmbeddedPanelBlurAmount * scale);
-        var area = new Drawing.Rectangle((int)card.X, (int)card.Y, (int)Math.Round(card.Width), (int)Math.Round(card.Height));
-        area.Inflate(padding, padding);
-        var capture = Drawing.Rectangle.Intersect(area, _backdropDisplayBounds);
-        if (capture.Width <= 0 || capture.Height <= 0) return;
+    private void OnAudioPopupClosed(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, AudioDevicePopup)) AudioDeviceBackdrop.Clear();
+        else AppVolumeBackdrop.Clear();
+    }
 
-        try
-        {
-            const Drawing.Imaging.PixelFormat format = Drawing.Imaging.PixelFormat.Format32bppRgb;
-            using var bitmap = new Drawing.Bitmap(capture.Width, capture.Height, format);
-            using (var graphics = Drawing.Graphics.FromImage(bitmap))
-            {
-                // SourceCopy skips layered windows, including this card during a live preview.
-                graphics.CopyFromScreen(capture.Location, Drawing.Point.Empty, capture.Size, Drawing.CopyPixelOperation.SourceCopy);
-            }
-
-            var image = new WriteableBitmap(capture.Width, capture.Height, 96, 96, PixelFormats.Bgr32, null);
-            var pixels = bitmap.LockBits(new Drawing.Rectangle(Drawing.Point.Empty, capture.Size), Drawing.Imaging.ImageLockMode.ReadOnly, format);
-            try
-            {
-                image.WritePixels(new Int32Rect(0, 0, capture.Width, capture.Height), pixels.Scan0,
-                    pixels.Stride * pixels.Height, pixels.Stride, 0, 0);
-            }
-            finally { bitmap.UnlockBits(pixels); }
-
-            image.Freeze();
-            Canvas.SetLeft(BackdropImage, (capture.Left - card.Left) / scale);
-            Canvas.SetTop(BackdropImage, (capture.Top - card.Top) / scale);
-            BackdropImage.Width = capture.Width / scale;
-            BackdropImage.Height = capture.Height / scale;
-            BackdropClip.Rect = new Rect(0, 0, ActualWidth, ActualHeight);
-            BackdropImage.Source = image;
-        }
-        catch (ExternalException exception)
-        {
-            Log.Diagnostic("CONTROL_PANEL", $"Backdrop unavailable: 0x{exception.HResult:X}");
-        }
+    private void UpdateAudioPopupBackdrop(Popup popup)
+    {
+        if (_disposed || !popup.IsOpen) return;
+        var (surface, backdrop) = popup == AudioDevicePopup
+            ? (AudioDeviceSurface, AudioDeviceBackdrop)
+            : (AppVolumeSurface, AppVolumeBackdrop);
+        backdrop.Update(surface, _backdropDisplayBounds, EffectiveBackdropRadius, surface.CornerRadius.TopLeft, VisualRoot);
     }
 
     private void OnHoverTick(object? sender, EventArgs e)
@@ -507,8 +481,8 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
             TaskbarNativeMethods.SetWindowPos(hwnd, new IntPtr(-1) /* HWND_TOPMOST */, x, y, width, height, TaskbarNativeMethods.SWP_NOACTIVATE);
             var monitor = display.Bounds;
             _backdropDisplayBounds = new Drawing.Rectangle(monitor.Left, monitor.Top, monitor.Width, monitor.Height);
-            BackdropImage.Source = null;
-            UpdateBackdrop();
+            Backdrop.Clear();
+            UpdateBackdrops();
             RefreshAudioOutputDevices();
             RefreshAppVolume();
             NativeWindowInteraction.SetClickThrough(hwnd, false);
@@ -570,8 +544,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         FloatingPanelAnimation.Fade(VisualRoot, visible: false, immediate: true);
         if (!IsVisible) return;
         Hide();
-        BackdropImage.Source = null;
-        Backdrop.Visibility = Visibility.Collapsed;
+        Backdrop.Clear();
         _backdropDisplayBounds = Drawing.Rectangle.Empty;
         IsClosing = false;
         Hidden?.Invoke(this, EventArgs.Empty);
@@ -598,7 +571,6 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         if (_disposed) return;
         var highContrast = SystemParameters.HighContrast;
         Surface.CornerRadius = new CornerRadius(_cornerRadius);
-        UpdateBackdrop();
         if (highContrast)
         {
             Resources["PanelCardBackgroundBrush"] = SystemColors.WindowBrush;
@@ -609,6 +581,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
             Resources["PanelLine"] = SystemColors.WindowTextBrush;
             Resources["PanelButton"] = SystemColors.HighlightBrush;
             Resources["PanelButtonText"] = SystemColors.HighlightTextBrush;
+            UpdateBackdrops();
             return;
         }
 
@@ -623,6 +596,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         Resources["PanelButton"] = CreateFrozenBrush(foreground);
         Resources["PanelButtonText"] = CreateFrozenBrush(tint);
         ApplyControlPalette(foreground);
+        UpdateBackdrops();
     }
 
     private void ApplyControlPalette(Color foreground)
@@ -1022,7 +996,7 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         PlayerSourcePopup.IsOpen = false;
         AudioDevicePopup.IsOpen = false;
         AppVolumePopup.IsOpen = false;
-        BackdropImage.Source = null;
+        Backdrop.Clear();
         if (_vinylStarted) { _vinylStoryboard.Stop(this); _vinylStarted = false; _vinylRotating = false; }
         FloatingPanelAnimation.Fade(VisualRoot, visible: false, immediate: true);
         SourceInitialized -= OnSourceInitialized; Deactivated -= OnDeactivated;

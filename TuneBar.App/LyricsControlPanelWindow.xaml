@@ -123,16 +123,7 @@
     </Window.Resources>
 
     <Grid x:Name="VisualRoot" Opacity="0">
-        <Canvas x:Name="Backdrop" IsHitTestVisible="False" Visibility="Collapsed">
-            <Canvas.Clip>
-                <RectangleGeometry x:Name="BackdropClip" />
-            </Canvas.Clip>
-            <Image x:Name="BackdropImage" Stretch="Fill">
-                <Image.Effect>
-                    <BlurEffect x:Name="BackdropBlur" RenderingBias="Performance" />
-                </Image.Effect>
-            </Image>
-        </Canvas>
+        <local:PlaybackBackdrop x:Name="Backdrop" />
         <Border x:Name="Surface"
                 CornerRadius="12"
                 Padding="13,12"
@@ -485,18 +476,24 @@
                           VerticalOffset="-6"
                           AllowsTransparency="True"
                           PopupAnimation="Fade"
+                          Opened="OnAudioPopupOpened"
+                          Closed="OnAudioPopupClosed"
                           StaysOpen="False">
-            <Border Width="278"
-                    MaxHeight="240"
-                    CornerRadius="10"
-                    Padding="5"
-                    Background="{DynamicResource PanelCardBackgroundBrush}"
-                    BorderBrush="{DynamicResource PanelCardBorderBrush}"
-                    BorderThickness="1">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="AudioDeviceItemsPanel" />
-                </ScrollViewer>
-            </Border>
+            <Grid>
+                <local:PlaybackBackdrop x:Name="AudioDeviceBackdrop" />
+                <Border x:Name="AudioDeviceSurface"
+                        Width="278"
+                        MaxHeight="240"
+                        CornerRadius="10"
+                        Padding="5"
+                        Background="{DynamicResource PanelCardBackgroundBrush}"
+                        BorderBrush="{DynamicResource PanelCardBorderBrush}"
+                        BorderThickness="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="AudioDeviceItemsPanel" />
+                    </ScrollViewer>
+                </Border>
+            </Grid>
         </primitives:Popup>
 
         <!-- Hover Floating Per-App Volume Slider Popup -->
@@ -507,35 +504,41 @@
                           HorizontalOffset="-4"
                           AllowsTransparency="True"
                           PopupAnimation="Fade"
+                          Opened="OnAudioPopupOpened"
+                          Closed="OnAudioPopupClosed"
                           StaysOpen="True">
-            <Border Width="44"
-                    CornerRadius="10"
-                    Padding="6,10"
-                    Background="{DynamicResource PanelCardBackgroundBrush}"
-                    BorderBrush="{DynamicResource PanelCardBorderBrush}"
-                    BorderThickness="1"
-                    MouseEnter="OnAppVolumePopupMouseEnter"
-                    MouseLeave="OnAppVolumePopupMouseLeave"
-                    PreviewMouseWheel="OnAppVolumeMouseWheel">
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock x:Name="AppVolumePercentText"
-                               Text="--"
-                               Margin="0,0,0,8"
-                               FontSize="11.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource PanelForeground}"
-                               HorizontalAlignment="Center" />
-                    <Slider x:Name="AppVolumeSlider"
-                            Style="{StaticResource VerticalAppVolumeSliderStyle}"
-                            Minimum="0"
-                            Maximum="100"
-                            SmallChange="2"
-                            LargeChange="10"
-                            IsEnabled="False"
-                            HorizontalAlignment="Center"
-                            ValueChanged="OnAppVolumeSliderChanged" />
-                </StackPanel>
-            </Border>
+            <Grid>
+                <local:PlaybackBackdrop x:Name="AppVolumeBackdrop" />
+                <Border x:Name="AppVolumeSurface"
+                        Width="44"
+                        CornerRadius="10"
+                        Padding="6,10"
+                        Background="{DynamicResource PanelCardBackgroundBrush}"
+                        BorderBrush="{DynamicResource PanelCardBorderBrush}"
+                        BorderThickness="1"
+                        MouseEnter="OnAppVolumePopupMouseEnter"
+                        MouseLeave="OnAppVolumePopupMouseLeave"
+                        PreviewMouseWheel="OnAppVolumeMouseWheel">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock x:Name="AppVolumePercentText"
+                                   Text="--"
+                                   Margin="0,0,0,8"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PanelForeground}"
+                                   HorizontalAlignment="Center" />
+                        <Slider x:Name="AppVolumeSlider"
+                                Style="{StaticResource VerticalAppVolumeSliderStyle}"
+                                Minimum="0"
+                                Maximum="100"
+                                SmallChange="2"
+                                LargeChange="10"
+                                IsEnabled="False"
+                                HorizontalAlignment="Center"
+                                ValueChanged="OnAppVolumeSliderChanged" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </primitives:Popup>
     </Grid>
 </Window>

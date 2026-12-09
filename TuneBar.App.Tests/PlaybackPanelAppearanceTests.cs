@@ -120,8 +120,8 @@ public sealed class PlaybackPanelAppearanceTests
         {
             using var panel = new LyricsControlPanelWindow(_ => { }, _ => Task.FromResult(false));
             panel.ConfigureMaterial(black, opacity, 12, blurAmount: 0);
-            var devicePopup = Assert.IsType<Border>(panel.AudioDevicePopup.Child);
-            var volumePopup = Assert.IsType<Border>(panel.AppVolumePopup.Child);
+            var devicePopup = panel.AudioDeviceSurface;
+            var volumePopup = panel.AppVolumeSurface;
             var sourcePopup = Assert.IsType<Border>(panel.PlayerSourcePopup.Child);
             var card = Assert.IsType<SolidColorBrush>(panel.Surface.Background);
             Assert.Same(card, devicePopup.Background);
