@@ -134,6 +134,8 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
     private IntPtr _windowHandle;
     private IntPtr _taskbarHandle;
     private IntPtr _parentHandle;
+    private TaskbarLyricsSurface? _taskbarSurface;
+    private bool _triedTaskbarSurface;
     private EmbeddedTaskbarDisplayTarget? _attachedDisplayTarget;
     private bool _hiddenByTaskbar;
     private bool _disposed;
@@ -171,6 +173,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
     }
 
     public bool IsAttached => _windowHandle != IntPtr.Zero && _parentHandle != IntPtr.Zero;
+    internal IntPtr PresentationHandle => _taskbarSurface?.Handle ?? _windowHandle;
     // A WPF window can be visible before its native bounds have been positioned on Explorer's taskbar.
     public bool IsPositionReady { get; private set; }
 
@@ -215,8 +218,6 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
             parent = taskbar;
         }
 
-        // Use top-level overlay anchored to taskbar screen coordinates instead of cross-process SetParent.
-        // Cross-process WS_CHILD + WS_EX_LAYERED WPF windows are not composited reliably by Windows 11 DWM.
         if (_windowHandle != hwnd || _taskbarHandle != taskbar)
         {
             Detach(keepHidden: true);
@@ -230,14 +231,19 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
             _parentHandle = parent;
         }
 
-        window.Topmost = true;
+        if (window.IsVisible && IsWindows11() && !_triedTaskbarSurface)
+        {
+            _triedTaskbarSurface = true;
+            _taskbarSurface = TaskbarLyricsSurface.TryCreate(window, parent);
+        }
+        window.Topmost = _taskbarSurface is null;
         _attachedDisplayTarget = EmbeddedTaskbarDisplayTarget.Create(targetDisplay);
 
         MonitorAvailableSpace(window, settings, targetDisplay);
 
         var attachResult = EmbeddedTaskbarEmbeddingPolicy.FromPositionResult(
-            Position(hwnd, parent, window, settings, targetDisplay));
-        ReportAttachOutcome(attachResult, $"OverlayPositioned Target={DescribeTarget(targetDisplay)}");
+            Position(PresentationHandle, parent, window, settings, targetDisplay));
+        ReportAttachOutcome(attachResult, $"{(_taskbarSurface is null ? "Overlay" : "Child")}Positioned Target={DescribeTarget(targetDisplay)}");
         return attachResult;
     }
 
@@ -255,6 +261,9 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         _positionSettings = null;
         _positionDisplay = null;
         _positionPixelsPerDip = 0;
+        _taskbarSurface?.Dispose();
+        _taskbarSurface = null;
+        _triedTaskbarSurface = false;
         if (_windowHandle != IntPtr.Zero && IsWindow(_windowHandle))
         {
             if (keepHidden) TaskbarNativeMethods.ShowWindow(_windowHandle, 0);
@@ -288,6 +297,8 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
 
     internal void OnWindowHidden()
     {
+        if (_taskbarSurface is { Handle: var child } && child != IntPtr.Zero)
+            TaskbarNativeMethods.ShowWindow(child, 0);
         _hiddenByTaskbar = false;
         SuspendPresentation();
     }
@@ -431,7 +442,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
     private void RefreshAvailableSpace()
     {
         if (!_disposed && _parentHandle != IntPtr.Zero &&
-            (!IsWindow(_parentHandle) || !IsWindow(_windowHandle)))
+            (!IsWindow(_parentHandle) || !IsWindow(_windowHandle) || !IsWindow(PresentationHandle)))
         {
             _spaceRefreshTimer?.Stop();
             _eventRefreshTimer?.Stop();
@@ -444,7 +455,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
             _positionSettings is not { } settings) return;
 
         if (IsAttached)
-            Position(_windowHandle, _parentHandle, window, settings, _positionDisplay);
+            Position(PresentationHandle, _parentHandle, window, settings, _positionDisplay);
         else
             Attach(window, settings, _positionDisplay);
     }
@@ -528,13 +539,18 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         var screenLeft = Math.Min(parentRect.Left + bounds.Left, parentRect.Right - bounds.Width);
         var screenTop = Math.Min(parentRect.Top + bounds.Top, parentRect.Bottom - bounds.Height);
         var positionedBounds = new Rect(screenLeft, screenTop, bounds.Width, bounds.Height);
-        if (!visibleTaskbarBounds.Contains(positionedBounds) ||
-            !IsWindowVisible(parent) || IsMonitorOccludedByFullscreen(parent, targetDisplay))
+        var taskbarAvailable = IsWindowVisible(parent) && visibleTaskbarBounds.Contains(positionedBounds);
+        var isTaskbarChild = _taskbarSurface is not null;
+        var fullscreenOcclusion = taskbarAvailable && !isTaskbarChild && IsMonitorOccludedByFullscreen(parent, targetDisplay);
+        if (!taskbarAvailable || fullscreenOcclusion)
         {
-            SuspendPresentation();
+            if (!_hiddenByTaskbar)
+                Log.Diagnostic("EMBED", $"OverlayHidden Reason={(fullscreenOcclusion ? "FullscreenOcclusion" : "TaskbarUnavailable")} Window=0x{hwnd:X} Taskbar=0x{parent:X}");
             _hiddenByTaskbar = true;
-            _ = TaskbarNativeMethods.SetWindowPos(
+            SuspendPresentation();
+            _ = SetPresentationBounds(
                 hwnd,
+                parent,
                 IntPtr.Zero,
                 screenLeft,
                 screenTop,
@@ -545,9 +561,9 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         }
 
         var needsShow = _hiddenByTaskbar || (window.IsVisible && !IsWindowVisible(hwnd));
-        _hiddenByTaskbar = false;
 
-        var needsTopmostRaise = IsBehindTaskbar(hwnd, parent);
+        var needsTopmostRaise = !isTaskbarChild && IsWindowAbove(parent, hwnd);
+        if (isTaskbarChild && !RestoreTaskbarChildOrder(hwnd, parent)) return false;
 
         if (!GetWindowRect(hwnd, out var currentScreenRect))
         {
@@ -657,16 +673,32 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         if (needsShow) flags |= 0x0040; // SWP_SHOWWINDOW
         if (!needsBoundsUpdate) flags |= TaskbarNativeMethods.SWP_NOMOVE | TaskbarNativeMethods.SWP_NOSIZE;
 
-        var positioned = TaskbarNativeMethods.SetWindowPos(
+        if (isTaskbarChild && !needsShow) flags |= TaskbarNativeMethods.SWP_NOZORDER;
+        var positioned = SetPresentationBounds(
             hwnd,
-            new IntPtr(-1) /* HWND_TOPMOST */,
+            parent,
+            isTaskbarChild ? IntPtr.Zero : TaskbarNativeMethods.HWND_TOPMOST,
             screenLeft,
             screenTop,
             bounds.Width,
             bounds.Height,
             flags);
+        if (positioned && _hiddenByTaskbar)
+        {
+            _hiddenByTaskbar = false;
+            Log.Diagnostic("EMBED", $"OverlayRestored Window=0x{hwnd:X} Taskbar=0x{parent:X}");
+        }
         SetPositionReady(positioned);
         return positioned;
+    }
+
+    private bool SetPresentationBounds(IntPtr hwnd, IntPtr parent, IntPtr insertAfter,
+        int left, int top, int width, int height, uint flags)
+    {
+        var point = new TaskbarNativeMethods.NativePoint(left, top);
+        if (_taskbarSurface is not null && (flags & TaskbarNativeMethods.SWP_NOMOVE) == 0 &&
+            !ScreenToClient(parent, ref point)) return false;
+        return TaskbarNativeMethods.SetWindowPos(hwnd, insertAfter, point.X, point.Y, width, height, flags);
     }
 
     private static bool TryGetVisibleTaskbarBounds(IntPtr taskbar, DisplayMonitor? display,
@@ -722,8 +754,9 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
 
     private void OnGlideRendering(object? sender, EventArgs e)
     {
-        if (_disposed || _glide is not { } glide || _windowHandle == IntPtr.Zero ||
-            !IsWindow(_windowHandle) || _hiddenByTaskbar || _positionWindow?.IsVisible != true)
+        var hwnd = PresentationHandle;
+        if (_disposed || _glide is not { } glide || hwnd == IntPtr.Zero ||
+            !IsWindow(hwnd) || _hiddenByTaskbar || _positionWindow?.IsVisible != true)
         {
             StopGlideAnimation();
             return;
@@ -756,7 +789,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
                 flags |= TaskbarNativeMethods.SWP_NOSIZE;
             }
 
-            if (TaskbarNativeMethods.SetWindowPos(_windowHandle, IntPtr.Zero, (int)committed.Left, (int)committed.Top,
+            if (SetPresentationBounds(hwnd, _parentHandle, IntPtr.Zero, (int)committed.Left, (int)committed.Top,
                 (int)committed.Width, (int)committed.Height, flags))
             {
                 _glideLastCommitted = committed;
@@ -766,13 +799,12 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         if (settled) StopGlideAnimation();
     }
 
-    private static bool IsBehindTaskbar(IntPtr overlayHwnd, IntPtr taskbarHwnd)
+    private static bool IsWindowAbove(IntPtr candidate, IntPtr reference)
     {
-        // Walk windows above overlayHwnd (GW_HWNDPREV = 3); if taskbarHwnd is above us, re-raise overlayHwnd.
         var visited = 0;
-        for (var prev = GetWindow(overlayHwnd, 3); prev != IntPtr.Zero && visited++ < 32; prev = GetWindow(prev, 3))
+        for (var prev = GetWindow(reference, 3 /* GW_HWNDPREV */); prev != IntPtr.Zero && visited++ < 256; prev = GetWindow(prev, 3))
         {
-            if (prev == taskbarHwnd)
+            if (prev == candidate)
             {
                 return true;
             }
@@ -797,11 +829,6 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
 
         _ = GetWindowThreadProcessId(taskbarHwnd, out var shellPid);
         if (fgPid == shellPid)
-        {
-            return false;
-        }
-
-        if (!GetWindowRect(fg, out var fgRect))
         {
             return false;
         }
@@ -832,10 +859,21 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
             return false;
         }
 
-        return fgRect.Left <= monitorBounds.Left + 2 &&
-               fgRect.Top <= monitorBounds.Top + 2 &&
-               fgRect.Right >= monitorBounds.Right - 2 &&
-               fgRect.Bottom >= monitorBounds.Bottom - 2;
+        return IsFullscreenCoveringTaskbar(fg, taskbarHwnd, monitorBounds);
+    }
+
+    internal static bool IsFullscreenCoveringTaskbar(IntPtr foreground, IntPtr taskbar, NativeRect monitor)
+    {
+        // The taskbar can be raised over a fullscreen player (e.g. by pressing Win).
+        // In that case the foreground window's size alone must not hide the lyrics.
+        if (!IsWindowAbove(foreground, taskbar)) return false;
+
+        const uint extendedFrameBounds = 9;
+        if (DwmGetWindowAttribute(foreground, extendedFrameBounds, out var frame, Marshal.SizeOf<TaskbarNativeMethods.NativeRect>()) != 0 &&
+            !GetWindowRect(foreground, out frame)) return false;
+
+        return frame.Left <= monitor.Left + 2 && frame.Top <= monitor.Top + 2 &&
+               frame.Right >= monitor.Right - 2 && frame.Bottom >= monitor.Bottom - 2;
     }
 
     internal static bool RestoreTaskbarChildOrder(IntPtr hwnd, IntPtr parent)
@@ -877,7 +915,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
     {
         if (_lastSpaceDiagnostic == message) return;
         _lastSpaceDiagnostic = message;
-        Log.Diagnostic("TASKBAR_SPACE", $"{message} Window=0x{_windowHandle:X} Parent=0x{_parentHandle:X}");
+        Log.Diagnostic("TASKBAR_SPACE", $"{message} Window=0x{PresentationHandle:X} Parent=0x{_parentHandle:X}");
     }
 
     private EmbeddedTaskbarAttachResult KeepExistingAttachmentIfValid(
@@ -903,7 +941,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         MonitorAvailableSpace(window, settings, targetDisplay);
 
         return EmbeddedTaskbarEmbeddingPolicy.FromPositionResult(
-            Position(hwnd, _parentHandle, window, settings, targetDisplay));
+            Position(PresentationHandle, _parentHandle, window, settings, targetDisplay));
     }
 
     private bool IsSameTargetDisplay(DisplayMonitor? targetDisplay) =>
@@ -922,7 +960,7 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
         }
 
         _lastAttachDiagnostic = summary;
-        Log.Diagnostic("EMBED", $"AttachResult={summary} Window=0x{_windowHandle:X} Taskbar=0x{_taskbarHandle:X} Parent=0x{_parentHandle:X}");
+        Log.Diagnostic("EMBED", $"AttachResult={summary} Window=0x{PresentationHandle:X} Taskbar=0x{_taskbarHandle:X} Parent=0x{_parentHandle:X}");
     }
 
     private static string DescribeTarget(DisplayMonitor? targetDisplay) =>
@@ -1050,6 +1088,11 @@ internal sealed class EmbeddedTaskbarAnchor : IDisposable
     private static extern bool IsWindowVisible(IntPtr hwnd);
 
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ScreenToClient(IntPtr hwnd, ref TaskbarNativeMethods.NativePoint point);
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, uint attribute, out TaskbarNativeMethods.NativeRect rect, int size);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

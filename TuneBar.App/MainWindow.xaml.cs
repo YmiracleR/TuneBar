@@ -83,6 +83,7 @@ public partial class MainWindow : Window, IDisposable
     internal DisplayMonitor? DisplayMonitor => _displayMonitor;
 
     internal bool IsLyricsContentVisible => _isLyricsContentVisible;
+    internal IntPtr LyricsSurfaceHandle => _embeddedTaskbarAnchor.PresentationHandle;
 
     internal MainWindow(IAppCompositionRoot compositionRoot, Action openSettings, Action toggleTranslation)
     {
@@ -1041,7 +1042,7 @@ public partial class MainWindow : Window, IDisposable
         RootBorder.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         RootBorder.IsHitTestVisible = interactive;
         CoverHitSurface.Opacity = LyricsHitSurface.Opacity = interactive ? 1 : 0;
-        if (visible) UpdateLayout();
+        if (visible) RootBorder.UpdateLayout();
         if (!interactive) CloseControlPanel();
     }
 

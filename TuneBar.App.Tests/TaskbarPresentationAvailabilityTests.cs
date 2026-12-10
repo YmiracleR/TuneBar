@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Xunit;
 
@@ -7,6 +9,42 @@ namespace TuneBar.App.Tests;
 
 public sealed class TaskbarPresentationAvailabilityTests
 {
+    [Fact]
+    public void FullscreenFrameOnlySuppressesLyricsWhenItIsAboveTheTaskbar() => NativeTaskbarLyricsViewTriggerTests.RunSta(() =>
+    {
+        static Window CreateWindow() => new()
+        {
+            Left = 80, Top = 80, Width = 320, Height = 200,
+            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
+            ShowActivated = false, ShowInTaskbar = false, Opacity = 0
+        };
+
+        var player = CreateWindow();
+        var taskbar = CreateWindow();
+        try
+        {
+            player.Show();
+            taskbar.Show();
+            var playerHandle = new WindowInteropHelper(player).Handle;
+            var taskbarHandle = new WindowInteropHelper(taskbar).Handle;
+            var bounds = NativeWindowInteraction.GetScreenBounds(player);
+            var monitor = new NativeRect((int)bounds.Left, (int)bounds.Top, (int)bounds.Right, (int)bounds.Bottom);
+            const uint raiseFlags = TaskbarNativeMethods.SWP_NOMOVE | TaskbarNativeMethods.SWP_NOSIZE | TaskbarNativeMethods.SWP_NOACTIVATE;
+
+            Assert.True(TaskbarNativeMethods.SetWindowPos(taskbarHandle, IntPtr.Zero, 0, 0, 0, 0, raiseFlags));
+            Assert.False(EmbeddedTaskbarAnchor.IsFullscreenCoveringTaskbar(playerHandle, taskbarHandle, monitor));
+
+            Assert.True(TaskbarNativeMethods.SetWindowPos(playerHandle, IntPtr.Zero, 0, 0, 0, 0, raiseFlags));
+            Assert.True(EmbeddedTaskbarAnchor.IsFullscreenCoveringTaskbar(playerHandle, taskbarHandle, monitor));
+            Assert.False(EmbeddedTaskbarAnchor.IsFullscreenCoveringTaskbar(playerHandle, taskbarHandle, monitor with { Bottom = monitor.Bottom + 48 }));
+        }
+        finally
+        {
+            taskbar.Close();
+            player.Close();
+        }
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -76,6 +114,7 @@ public sealed class TaskbarPresentationAvailabilityTests
             SetTarget(primary);
             PumpUntil(() => surface.IsHitTestVisible);
             Assert.Equal(Visibility.Visible, surface.Visibility);
+            AssertTaskbarChild(window, surface);
 
             SetTarget(disconnected);
             Assert.Equal(Visibility.Collapsed, surface.Visibility);
@@ -84,6 +123,7 @@ public sealed class TaskbarPresentationAvailabilityTests
             SetTarget(primary);
             PumpUntil(() => surface.IsHitTestVisible);
             Assert.Equal(Visibility.Visible, surface.Visibility);
+            AssertTaskbarChild(window, surface);
         }
         finally
         {
@@ -104,4 +144,20 @@ public sealed class TaskbarPresentationAvailabilityTests
 
         Assert.True(condition());
     }
+
+    private static void AssertTaskbarChild(Window window, FrameworkElement surface)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+        var source = Assert.IsType<HwndSource>(PresentationSource.FromVisual(surface));
+        Assert.True(source.UsesPerPixelOpacity);
+        Assert.NotEqual(new WindowInteropHelper(window).Handle, source.Handle);
+        Assert.Equal(FindWindow("Shell_TrayWnd", null), GetAncestor(source.Handle, 1));
+        PumpUntil(() => surface.ActualWidth >= 100 && surface.ActualHeight >= 16);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string className, string? title);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr window, uint flags);
 }

@@ -433,14 +433,22 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
         if (_hoverSource is not { IsVisible: true } source) { HidePanel(immediate: true); return; }
         if (!GetCursorPos(out var cursor)) return;
         var point = new Point(cursor.X, cursor.Y);
-        var hoveredRoot = GetAncestor(WindowFromPoint(cursor), 2);
-        var sourceRoot = GetAncestor(new WindowInteropHelper(source).Handle, 2);
+        var hoveredWindow = WindowFromPoint(cursor);
+        var hoveredRoot = GetAncestor(hoveredWindow, 2);
+        var sourceHandle = source switch
+        {
+            MainWindow main => main.LyricsSurfaceHandle,
+            LyricsMirrorWindow mirror => mirror.LyricsSurfaceHandle,
+            _ => GetAncestor(new WindowInteropHelper(source).Handle, 2)
+        };
+        var hoveringSource = sourceHandle != IntPtr.Zero &&
+            (hoveredWindow == sourceHandle || IsChild(sourceHandle, hoveredWindow));
         var panelRoot = new WindowInteropHelper(this).Handle;
         if (PlayerSourcePopup.IsOpen || AudioDevicePopup.IsOpen ||
             AppVolumePopup.IsOpen ||
             _seeking ||
             _appVolumeDragging ||
-            hoveredRoot == sourceRoot && _hoverSourceBounds.Contains(point) ||
+            hoveringSource && _hoverSourceBounds.Contains(point) ||
             hoveredRoot == panelRoot && NativeWindowInteraction.GetScreenBounds(this).Contains(point) ||
             IsActive && Mouse.LeftButton == MouseButtonState.Pressed)
         { _hoverLeftAt = null; return; }
@@ -970,9 +978,9 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
     private void PaintTime()
     {
         if (ElapsedText is null) return;
-        var position = SliderPosition;
-        ElapsedText.Text = FormatTime(position);
-        DurationText.Text = FormatTime(_duration);
+        var displayDuration = TimeSpan.FromSeconds(Math.Round(_duration.TotalSeconds, MidpointRounding.AwayFromZero));
+        DurationText.Text = FormatTime(displayDuration);
+        ElapsedText.Text = SeekSlider.Value >= SeekSlider.Maximum ? DurationText.Text : FormatTime(SliderPosition);
         AutomationProperties.SetHelpText(SeekSlider, $"{ElapsedText.Text} / {DurationText.Text}");
     }
 
@@ -1016,5 +1024,6 @@ public partial class LyricsControlPanelWindow : Window, IDisposable
 
     [DllImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetCursorPos(out TaskbarNativeMethods.NativePoint point);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(TaskbarNativeMethods.NativePoint point);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsChild(IntPtr parent, IntPtr child);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
 }

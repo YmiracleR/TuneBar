@@ -69,6 +69,29 @@ public sealed class PlaybackPanelAppearanceTests
             Assert.Equal("0:01", panel.ElapsedText.Text);
         });
 
+    [Theory]
+    [InlineData(50_200, "0:50")]
+    [InlineData(50_690, "0:51")]
+    [InlineData(59_800, "1:00")]
+    public void FractionalDurationRoundsForDisplayWithoutChangingSeekProgress(int durationMilliseconds, string durationLabel) =>
+        NativeTaskbarLyricsViewTriggerTests.RunSta(() =>
+        {
+            using var panel = new LyricsControlPanelWindow(_ => { }, _ => Task.FromResult(false));
+            var duration = TimeSpan.FromMilliseconds(durationMilliseconds);
+            var position = TimeSpan.FromMilliseconds(29_750);
+            var track = new TrackInfo("media", "Media title", "", "", "Test", duration);
+            panel.Show();
+            panel.UpdateTrack(track, true, null, null, false, default);
+            panel.UpdateTimeline(position, duration, true, true);
+
+            Assert.Equal("0:29", panel.ElapsedText.Text);
+            Assert.Equal(durationLabel, panel.DurationText.Text);
+            Assert.Equal(position.TotalMilliseconds / durationMilliseconds * panel.SeekSlider.Maximum, panel.SeekSlider.Value, 6);
+
+            panel.SeekSlider.Value = panel.SeekSlider.Maximum;
+            Assert.Equal(durationLabel, panel.ElapsedText.Text);
+        });
+
     [Fact]
     public void JpegWithIncompleteExifDisplaysInThePanelAndTaskbar()
     {

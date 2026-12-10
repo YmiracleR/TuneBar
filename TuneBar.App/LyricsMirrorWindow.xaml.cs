@@ -50,6 +50,7 @@ internal partial class LyricsMirrorWindow : Window, IDisposable
     internal bool NeedsWindowReplacement { get; private set; }
     internal event EventHandler? RecreateWindowRequested;
     internal DisplayMonitor DisplayMonitor => _displayMonitor;
+    internal IntPtr LyricsSurfaceHandle => _embeddedTaskbarAnchor.PresentationHandle;
     internal bool IsContentVisible => _isContentVisible && _isReady && _regionVisibility.IsInteractive && _embeddedTaskbarAnchor.IsPositionReady;
     internal LyricsRegionVisibilityController RegionVisibility => _regionVisibility;
 
@@ -158,7 +159,7 @@ internal partial class LyricsMirrorWindow : Window, IDisposable
         RootBorder.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         RootBorder.IsHitTestVisible = interactive;
         CoverHitSurface.Opacity = LyricsHitSurface.Opacity = interactive ? 1 : 0;
-        if (visible) UpdateLayout();
+        if (visible) RootBorder.UpdateLayout();
     }
 
     public void SetContentVisibility(bool isVisible)
