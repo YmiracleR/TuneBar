@@ -11,9 +11,8 @@ public sealed class TrayService : IDisposable
     private Action? _notificationClick;
 
     public TrayService(
-        Action toggleLyricsWindow,
-        Action toggleTranslation,
-        Action toggleWordScanning,
+        Action toggleStartup,
+        Func<bool> isStartupEnabled,
         Action openSettings,
         Action exitApp)
     {
@@ -48,9 +47,8 @@ public sealed class TrayService : IDisposable
                 var invocationPoint = Forms.Cursor.Position;
                 System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
                     ShowMenu(
-                        toggleLyricsWindow,
-                        toggleTranslation,
-                        toggleWordScanning,
+                        toggleStartup,
+                        isStartupEnabled(),
                         openSettings,
                         exitApp,
                         invocationPoint));
@@ -82,18 +80,16 @@ public sealed class TrayService : IDisposable
     }
 
     private void ShowMenu(
-        Action toggleLyricsWindow,
-        Action toggleTranslation,
-        Action toggleWordScanning,
+        Action toggleStartup,
+        bool startupEnabled,
         Action openSettings,
         Action exitApp,
         System.Drawing.Point invocationPoint)
     {
         _menuWindow?.Close();
         _menuWindow = new TrayMenuWindow(
-            toggleLyricsWindow,
-            toggleTranslation,
-            toggleWordScanning,
+            toggleStartup,
+            startupEnabled,
             openSettings,
             exitApp);
         _menuWindow.Closed += (_, _) => _menuWindow = null;

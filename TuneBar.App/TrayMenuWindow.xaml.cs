@@ -1,11 +1,9 @@
 using System.Windows;
-using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using System.Runtime.InteropServices;
 using Media = System.Windows.Media;
-using Controls = System.Windows.Controls;
 
 namespace TuneBar.App;
 
@@ -32,48 +30,36 @@ public partial class TrayMenuWindow : Window
     private const uint SetWindowPositionNoOwnerZOrder = 0x0200;
     private static readonly IntPtr TopMostWindow = new(-1);
 
-    private readonly Action _toggleLyricsWindow;
-    private readonly Action _toggleTranslation;
-    private readonly Action _toggleWordScanning;
+    private readonly Action _toggleStartup;
     private readonly Action _openSettings;
     private readonly Action _exitApp;
     private bool _commandInvoked;
-    private readonly DispatcherTimer _audioOutputPopupCloseTimer;
     private readonly LowLevelMouseProc _mouseHookCallback;
     private IntPtr _mouseHook;
     private IntPtr _trayOverflowWindow;
     private IntPtr _trayOverflowInputWindow;
 
     public TrayMenuWindow(
-        Action toggleLyricsWindow,
-        Action toggleTranslation,
-        Action toggleWordScanning,
+        Action toggleStartup,
+        bool startupEnabled,
         Action openSettings,
         Action exitApp)
     {
         InitializeComponent();
         AppIconProvider.ApplyWindowIcon(this);
         ApplyTheme();
-        _toggleLyricsWindow = toggleLyricsWindow;
-        _toggleTranslation = toggleTranslation;
-        _toggleWordScanning = toggleWordScanning;
+        _toggleStartup = toggleStartup;
+        StartupMenuText.Text = Text.T(startupEnabled ? "UI_StartupEnabled" : "UI_StartupDisabled");
         _openSettings = openSettings;
         _exitApp = exitApp;
         _mouseHookCallback = OnLowLevelMouseEvent;
         SourceInitialized += OnSourceInitialized;
         NativeWindowTheme.ThemeChanged += OnWindowThemeChanged;
-        _audioOutputPopupCloseTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(140)
-        };
-        _audioOutputPopupCloseTimer.Tick += OnAudioOutputPopupCloseTimerTick;
         Closed += (_, _) =>
         {
             _commandInvoked = true;
             NativeWindowTheme.ThemeChanged -= OnWindowThemeChanged;
             UninstallMouseHook();
-            _audioOutputPopupCloseTimer.Stop();
-            AudioOutputPopup.IsOpen = false;
         };
     }
 
@@ -92,16 +78,9 @@ public partial class TrayMenuWindow : Window
         Resources["TrayMenuTextBrush"] = new Media.SolidColorBrush(light
             ? Media.Color.FromRgb(15, 23, 42)
             : Media.Colors.White);
-        Resources["TrayMenuMutedTextBrush"] = new Media.SolidColorBrush(light
-            ? Media.Color.FromRgb(100, 116, 139)
-            : Media.Color.FromRgb(180, 180, 180));
         Resources["TrayMenuSeparatorBrush"] = new Media.SolidColorBrush(light
             ? Media.Color.FromRgb(218, 226, 237)
             : Media.Color.FromRgb(74, 74, 74));
-        if (!SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast)
-        {
-            AudioOutputPopup.PopupAnimation = PopupAnimation.None;
-        }
     }
 
     private void OnWindowThemeChanged(object? sender, EventArgs e)
@@ -117,14 +96,6 @@ public partial class TrayMenuWindow : Window
         _trayOverflowWindow = FindTrayOverflowWindow(invocationPoint);
         _trayOverflowInputWindow = FindTrayOverflowInputWindow(_trayOverflowWindow);
         var placement = CalculatePlacement(invocationPoint);
-        const double popupWidth = 250;
-        const double popupGap = 1;
-        var popupPhysicalWidth = ScaleToPhysical(popupWidth, placement.Dpi);
-        var rightSpace = placement.WorkArea.Right - placement.Bounds.Right;
-        var leftSpace = placement.Bounds.Left - placement.WorkArea.Left;
-        var openPopupRight = rightSpace >= popupPhysicalWidth || rightSpace >= leftSpace;
-        AudioOutputPopup.Placement = openPopupRight ? PlacementMode.Right : PlacementMode.Left;
-        AudioOutputPopup.HorizontalOffset = openPopupRight ? popupGap : -popupGap;
 
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
         PositionWindow(hwnd, placement.Bounds);
@@ -300,10 +271,7 @@ public partial class TrayMenuWindow : Window
 
     private bool IsPointInsideMenuSurface(System.Drawing.Point point)
     {
-        return IsPointInsideElement(MenuSurface, point) ||
-            AudioOutputPopup.IsOpen &&
-            AudioOutputPopup.Child is FrameworkElement audioChild &&
-            IsPointInsideElement(audioChild, point);
+        return IsPointInsideElement(MenuSurface, point);
     }
 
     private static bool IsPointInsideElement(FrameworkElement element, System.Drawing.Point point)
@@ -318,134 +286,9 @@ public partial class TrayMenuWindow : Window
             point.Y <= topLeft.Y + height;
     }
 
-    private void ToggleLyricsButton_Click(object sender, RoutedEventArgs e)
+    private void ToggleStartupButton_Click(object sender, RoutedEventArgs e)
     {
-        InvokeCommand(_toggleLyricsWindow);
-    }
-
-    private void ToggleTranslationButton_Click(object sender, RoutedEventArgs e)
-    {
-        InvokeCommand(_toggleTranslation);
-    }
-
-    private void ToggleWordScanningButton_Click(object sender, RoutedEventArgs e)
-    {
-        InvokeCommand(_toggleWordScanning);
-    }
-
-    private void AudioOutputMenuButton_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        _audioOutputPopupCloseTimer.Stop();
-        PopulateAudioOutputPopup();
-        AudioOutputPopup.IsOpen = true;
-    }
-
-    private void AudioOutputMenuButton_Click(object sender, RoutedEventArgs e)
-    {
-        _audioOutputPopupCloseTimer.Stop();
-        PopulateAudioOutputPopup();
-        AudioOutputPopup.IsOpen = true;
-    }
-
-    private void AudioOutputMenuButton_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        ScheduleAudioOutputPopupClose();
-    }
-
-    private void AudioOutputPopup_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        _audioOutputPopupCloseTimer.Stop();
-    }
-
-    private void AudioOutputPopup_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        ScheduleAudioOutputPopupClose();
-    }
-
-    private void ScheduleAudioOutputPopupClose()
-    {
-        _audioOutputPopupCloseTimer.Stop();
-        _audioOutputPopupCloseTimer.Start();
-    }
-
-    private void OnAudioOutputPopupCloseTimerTick(object? sender, EventArgs e)
-    {
-        _audioOutputPopupCloseTimer.Stop();
-        if (!AudioOutputMenuButton.IsMouseOver &&
-            AudioOutputPopup.Child is FrameworkElement popupChild &&
-            !popupChild.IsMouseOver)
-        {
-            AudioOutputPopup.IsOpen = false;
-        }
-    }
-
-    private void PopulateAudioOutputPopup()
-    {
-        AudioOutputPopupItems.Children.Clear();
-        var devices = AudioOutputDeviceService.GetActiveOutputDevices();
-        if (devices.Count == 0)
-        {
-            AudioOutputPopupItems.Children.Add(new Controls.TextBlock
-            {
-                Text = Text.T("UI_NoAudioOutputDevices"),
-                Margin = new Thickness(16, 8, 16, 8),
-                FontSize = 12,
-                FontFamily = new Media.FontFamily("Microsoft YaHei UI"),
-                Foreground = (Media.Brush)Resources["TrayMenuMutedTextBrush"]
-            });
-            return;
-        }
-
-        foreach (var device in devices)
-        {
-            var grid = new Controls.Grid();
-            grid.ColumnDefinitions.Add(new Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new Controls.ColumnDefinition { Width = GridLength.Auto });
-
-            var nameBlock = new Controls.TextBlock
-            {
-                Text = device.FriendlyName,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Media.Brush)Resources["TrayMenuTextBrush"],
-                FontFamily = new Media.FontFamily("Microsoft YaHei UI"),
-                FontSize = 12,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            grid.Children.Add(nameBlock);
-
-            var checkBlock = new Controls.TextBlock
-            {
-                Text = "✓",
-                Margin = new Thickness(8, 0, 0, 0),
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Media.Brush)Resources["TrayMenuTextBrush"],
-                FontFamily = new Media.FontFamily("Microsoft YaHei UI"),
-                FontSize = 12,
-                Visibility = device.IsDefault ? Visibility.Visible : Visibility.Hidden
-            };
-            Controls.Grid.SetColumn(checkBlock, 1);
-            grid.Children.Add(checkBlock);
-
-            var button = new Controls.Button
-            {
-                Style = (Style)Resources["TrayMenuButtonStyle"],
-                Content = grid,
-                ToolTip = device.FriendlyName
-            };
-            var captured = device;
-            button.Click += (_, _) =>
-            {
-                InvokeCommand(() =>
-                {
-                    if (!captured.IsDefault)
-                    {
-                        _ = AudioOutputDeviceService.SetDefaultOutputDevice(captured.Id);
-                    }
-                });
-            };
-            AudioOutputPopupItems.Children.Add(button);
-        }
+        InvokeCommand(_toggleStartup);
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -464,7 +307,6 @@ public partial class TrayMenuWindow : Window
         _commandInvoked = true;
         var trayOverflowWindow = _trayOverflowWindow;
         var trayOverflowInputWindow = _trayOverflowInputWindow;
-        AudioOutputPopup.IsOpen = false;
         Close();
         DismissTrayOverflow(trayOverflowWindow, trayOverflowInputWindow);
         command();

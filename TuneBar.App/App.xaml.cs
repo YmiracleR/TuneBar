@@ -82,9 +82,8 @@ public partial class App : System.Windows.Application, IDisposable
         UserWantsLyricsVisible = Settings.ShowLyricsOnStartup;
 
         _trayService = new TrayService(
-            ToggleLyricsWindow,
-            ToggleTranslation,
-            ToggleWordScanning,
+            ToggleStartup,
+            () => Settings.StartWithWindows,
             OpenSettingsWindow,
             ExitApplication);
         StartActivationServer();
@@ -144,12 +143,14 @@ public partial class App : System.Windows.Application, IDisposable
         if (changes.RequiresLyricsWindowApply)
         {
             _lyricsWindowHost?.ApplySettings(Settings);
-            if (_settingsWindow is not null)
-            {
-                TaskObserver.Observe(
-                    _settingsWindow.ApplyExternalSettingsAsync(Settings.Clone()),
-                    "settings window state update");
-            }
+        }
+
+        if (_settingsWindow is not null &&
+            (changes.RequiresLyricsWindowApply || currentSettings.StartWithWindows != nextSettings.StartWithWindows))
+        {
+            TaskObserver.Observe(
+                _settingsWindow.ApplyExternalSettingsAsync(Settings.Clone()),
+                "settings window state update");
         }
 
         return saved;
@@ -265,22 +266,15 @@ public partial class App : System.Windows.Application, IDisposable
             TaskbarEmbeddingLayoutPolicy.FromDisplays(LyricsDisplayTargetSelector.Select(
                 DisplayMonitorService.GetDisplays(), settings.LyricsDisplayMode, settings.SelectedDisplayIds));
 
-    private void ToggleLyricsWindow()
+    private void ToggleStartup()
     {
-        if (_lyricsWindowHost is null)
+        if (IsExiting) return;
+        var toggled = Settings.Clone();
+        toggled.StartWithWindows = !Settings.StartWithWindows;
+        StartupService.SetEnabled(toggled.StartWithWindows);
+        if (!SaveSettings(toggled))
         {
-            return;
-        }
-
-        if (_lyricsWindowHost.IsVisible)
-        {
-            UserWantsLyricsVisible = false;
-            _lyricsWindowHost.Hide();
-        }
-        else
-        {
-            UserWantsLyricsVisible = true;
-            _lyricsWindowHost.Show();
+            Log.Warn("Startup preference could not be saved.");
         }
     }
 
@@ -289,14 +283,6 @@ public partial class App : System.Windows.Application, IDisposable
         if (IsExiting) return;
         var toggled = Settings.Clone();
         toggled.ShowLyricTranslation = !Settings.ShowLyricTranslation;
-        SaveSettings(toggled);
-    }
-
-    private void ToggleWordScanning()
-    {
-        if (IsExiting) return;
-        var toggled = Settings.Clone();
-        toggled.EnableWordScanning = !Settings.EnableWordScanning;
         SaveSettings(toggled);
     }
 
