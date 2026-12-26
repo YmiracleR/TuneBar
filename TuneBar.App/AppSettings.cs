@@ -439,13 +439,13 @@ public sealed class AppSettings
         {
             normalized.Remove(overridden);
         }
-        foreach (var source in PlayerSourceIdentity.OptionalSources.Where(current.ContainsKey))
-        {
-            normalized[source] = new PlayerSourceSettings();
-        }
         foreach (var custom in CustomPlayerSources)
         {
             normalized[custom.SourceAppUserModelId] = new PlayerSourceSettings();
+        }
+        foreach (var source in PlayerSourceIdentity.OptionalSources.Where(current.ContainsKey))
+        {
+            normalized.TryAdd(source, new PlayerSourceSettings());
         }
         foreach (var source in normalized.Keys.ToList())
         {
