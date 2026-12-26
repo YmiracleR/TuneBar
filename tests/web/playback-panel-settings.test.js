@@ -25,7 +25,8 @@ async function openSettings(useSettings) {
     const settings = {
       enableControlPanel: true, showCover: true, controlPanelTriggerMethod: "Click",
       controlPanelTriggerCover: true, controlPanelTriggerLyrics: false, windowWidth: 420,
-      enableQQMusic: true, enableNetease: true, enableKugou: true, enableSpotify: true,
+      enableQQMusic: true, enableNetease: true, enableKugou: true, enableSpotify: true, enableFoobar2000: true,
+      sourceRecognitionOrder: ["QQMusic", "Netease", "Kugou", "Spotify", "AppleMusic", "SodaMusic", "Foobar2000", "Browser"],
       quickPlayerSources: ["QQMusic", "Netease", "Kugou"]
     };
     const loadSavedSettings = () => window.settingsApp.receive({ version: 1, type: "settingsState", payload: { settings } });
@@ -86,9 +87,14 @@ describe("playback panel settings in the current settings page", () => {
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
     };
     expect(values()).toEqual(["QQMusic", "Netease", "Kugou"]);
-    change(2, "Spotify");
+    const cards = () => [...window.document.querySelectorAll("[data-player-card]")].map(card => card.dataset.playerCard);
+    expect(cards()).toEqual(["qqmusic", "netease", "kugou", "applemusic", "sodamusic", "browser"]);
+    settings.customPlayerSources = [{ sourceAppUserModelId: "Spotify.exe", displayName: "Spotify", enabled: true }];
+    loadSavedSettings();
+    expect(cards()).toContain("custom-Spotify.exe");
+    change(2, "Spotify.exe");
     change(0, "Netease");
-    const expected = ["Netease", "QQMusic", "Spotify"];
+    const expected = ["Netease", "QQMusic", "Spotify.exe"];
     expect(values()).toEqual(expected);
     expect(messages.at(-1).payload).toEqual({ key: "quickPlayerSources", value: expected });
     settings.quickPlayerSources = expected;

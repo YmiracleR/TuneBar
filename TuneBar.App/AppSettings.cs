@@ -71,7 +71,7 @@ public enum FloatingWindowLayer
 
 public sealed class AppSettings
 {
-    private static readonly string[] ReservedLegacyPlayerSources = ["QQMusic", "Netease", "Kugou", "Spotify", "Browser"];
+    private static readonly string[] ReservedLegacyPlayerSources = ["QQMusic", "Netease", "Kugou", "Browser"];
 
     public const int MinimumPlayerLyricOffsetMilliseconds = -5000;
     public const int MaximumPlayerLyricOffsetMilliseconds = 5000;
@@ -130,11 +130,13 @@ public sealed class AppSettings
 
     public bool EnableKugou { get; set; } = true;
 
-    public bool EnableSpotify { get; set; } = true;
     public bool EnableAppleMusic { get; set; } = true;
     public bool EnableSodaMusic { get; set; } = true;
-    public bool EnableFoobar2000 { get; set; } = true;
     public bool EnableBrowser { get; set; }
+
+    // Retain these values for older builds that still show the players as defaults.
+    public bool EnableSpotify { get; set; } = true;
+    public bool EnableFoobar2000 { get; set; } = true;
 
     public Dictionary<string, PlayerSourceSettings> PlayerSources { get; set; } = CreateDefaultPlayerSources();
     public List<CustomPlayerSource> CustomPlayerSources { get; set; } = [];
@@ -437,6 +439,10 @@ public sealed class AppSettings
         {
             normalized.Remove(overridden);
         }
+        foreach (var source in PlayerSourceIdentity.OptionalSources.Where(current.ContainsKey))
+        {
+            normalized[source] = new PlayerSourceSettings();
+        }
         foreach (var custom in CustomPlayerSources)
         {
             normalized[custom.SourceAppUserModelId] = new PlayerSourceSettings();
@@ -657,7 +663,10 @@ public sealed class AppSettings
         }
 
         NormalizePlayerSources();
-        PlayerSources[source].LyricOffsetMilliseconds = ClampPlayerLyricOffset(value);
+        if (PlayerSources.TryGetValue(source, out var settings))
+        {
+            settings.LyricOffsetMilliseconds = ClampPlayerLyricOffset(value);
+        }
     }
 
     public IReadOnlyList<LyricProviderPreference> GetPlayerLyricProviders(string? sourceApp)
@@ -678,7 +687,9 @@ public sealed class AppSettings
         }
 
         NormalizePlayerSources();
-        PlayerSources[source].LyricProviders = providers!.Select(item => item with { }).ToList();
+        if (!PlayerSources.TryGetValue(source, out var settings)) return false;
+
+        settings.LyricProviders = providers!.Select(item => item with { }).ToList();
         return true;
     }
 

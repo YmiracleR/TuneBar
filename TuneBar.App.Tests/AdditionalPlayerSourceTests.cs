@@ -13,8 +13,6 @@ public sealed class AdditionalPlayerSourceTests
     [InlineData("SodaMusic", "SodaMusic")]
     [InlineData("汽水音乐", "SodaMusic")]
     [InlineData("com.soda.music", "SodaMusic")]
-    [InlineData("foobar2000", "Foobar2000")]
-    [InlineData("foobar2000.exe", "Foobar2000")]
     public void KnownSessionIdentitiesUseTheirOwnRecognitionToggle(string session, string canonical)
     {
         Assert.Equal(canonical, SmtcMusicSessionProvider.NormalizeSource(session));
@@ -23,6 +21,24 @@ public sealed class AdditionalPlayerSourceTests
         provider.SetRecognitionOrder(PlayerSourceIdentity.BuiltInOrder, [canonical]);
         Assert.True(provider.CanUseSource(session));
         provider.SetRecognitionOrder(PlayerSourceIdentity.BuiltInOrder, []);
+        Assert.False(provider.CanUseSource(session));
+    }
+
+    [Theory]
+    [InlineData("Spotify.exe", "Spotify")]
+    [InlineData("foobar2000.exe", "Foobar2000")]
+    public void OptionalPlayersAreOnlyRecognizedWhenAddedAndEnabled(string session, string canonical)
+    {
+        var settings = new AppSettings();
+        Assert.DoesNotContain(canonical, settings.SourceRecognitionOrder);
+        Assert.Equal(canonical, SmtcMusicSessionProvider.NormalizeSource(session));
+        using var provider = new SmtcMusicSessionProvider();
+        Assert.False(provider.CanUseSource(session));
+
+        Assert.True(settings.AddCustomPlayerSource(session, canonical));
+        provider.SetRecognitionOrder(settings.SourceRecognitionOrder, [session], [session]);
+        Assert.True(provider.CanUseSource(session));
+        provider.SetRecognitionOrder(settings.SourceRecognitionOrder, [], [session]);
         Assert.False(provider.CanUseSource(session));
     }
 
@@ -40,16 +56,15 @@ public sealed class AdditionalPlayerSourceTests
     public void MissingPlayersAreInsertedBeforeBrowserWithoutReorderingExistingPlayers()
     {
         var order = PlayerSourceIdentity.NormalizeOrder(["Spotify", "QQMusic", "Netease", "Kugou", "Browser"], []);
-        Assert.Equal(["Spotify", "QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Foobar2000", "Browser"], order);
+        Assert.Equal(["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Browser"], order);
         Assert.Equal(order, PlayerSourceIdentity.NormalizeOrder(order, []));
-        var movedBrowser = new[] { "Browser", "QQMusic", "Netease", "Kugou", "Spotify", "AppleMusic", "SodaMusic", "Foobar2000" };
+        var movedBrowser = new[] { "Browser", "QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic" };
         Assert.Equal(movedBrowser, PlayerSourceIdentity.NormalizeOrder(movedBrowser, []));
     }
 
     [Theory]
     [InlineData(nameof(AppSettings.EnableAppleMusic))]
     [InlineData(nameof(AppSettings.EnableSodaMusic))]
-    [InlineData(nameof(AppSettings.EnableFoobar2000))]
     public void RecognitionChoicesSurviveCloneCopyAndSerialization(string field)
     {
         var current = new AppSettings();

@@ -14,7 +14,6 @@ public sealed class AdditionalPlayerSourceWebSettingsTests
     [Theory]
     [InlineData("enableAppleMusic", nameof(AppSettings.EnableAppleMusic))]
     [InlineData("enableSodaMusic", nameof(AppSettings.EnableSodaMusic))]
-    [InlineData("enableFoobar2000", nameof(AppSettings.EnableFoobar2000))]
     public void SourceToggleMessagesUpdateTheirOwnSettingsAndRejectInvalidValues(string key, string field)
     {
         Exception? failure = null;

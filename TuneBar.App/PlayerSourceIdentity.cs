@@ -3,7 +3,9 @@ namespace TuneBar.App;
 internal static class PlayerSourceIdentity
 {
     internal static IReadOnlyList<string> BuiltInOrder { get; } =
-        ["QQMusic", "Netease", "Kugou", "Spotify", "AppleMusic", "SodaMusic", "Foobar2000", "Browser"];
+        ["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Browser"];
+
+    internal static IReadOnlyList<string> OptionalSources { get; } = ["Spotify", "Foobar2000"];
 
     internal static string? NormalizeAdditional(string? source) => source?.Trim().ToLowerInvariant() switch
     {

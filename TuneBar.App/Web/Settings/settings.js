@@ -2,10 +2,8 @@
       { id: "qqmusic", name: window.taskbarLyricsI18n.t("UI_QQMusic"), adapter: "QQMusic", settingKey: "enableQQMusic", icon: "../../Assets/PlayerIcons/QQ音乐.png" },
       { id: "netease", name: window.taskbarLyricsI18n.t("UI_NetEaseCloudMusic"), adapter: "Netease", settingKey: "enableNetease", icon: "../../Assets/PlayerIcons/网易云音乐.png" },
       { id: "kugou", name: window.taskbarLyricsI18n.t("UI_KugouMusic"), adapter: "Kugou", settingKey: "enableKugou", icon: "../../Assets/PlayerIcons/酷狗音乐.png" },
-      { id: "spotify", name: "Spotify", adapter: "Spotify", settingKey: "enableSpotify", icon: "../../Assets/PlayerIcons/spotify.png" },
       { id: "applemusic", name: "Apple Music", adapter: "AppleMusic", settingKey: "enableAppleMusic", icon: "../../Assets/PlayerIcons/Apple Music.png.png" },
       { id: "sodamusic", name: window.taskbarLyricsI18n.t("UI_SodaMusic"), adapter: "SodaMusic", settingKey: "enableSodaMusic", icon: "../../Assets/PlayerIcons/Soda Music.png" },
-      { id: "foobar2000", name: "foobar2000", adapter: "Foobar2000", settingKey: "enableFoobar2000", icon: "../../Assets/PlayerIcons/Foobar2000.png" },
       { id: "browser", name: window.taskbarLyricsI18n.t("UI_Browser"), adapter: "Browser", settingKey: "enableBrowser", icon: "../../Assets/PlayerIcons/Browser.png" }
     ];
     const lyricProviderDefaults = [

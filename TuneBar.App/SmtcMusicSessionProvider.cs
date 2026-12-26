@@ -976,6 +976,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
         if (string.IsNullOrWhiteSpace(sourceAppUserModelId)) return false;
         if (IsBlockedSystemSource(sourceAppUserModelId)) return false;
         if (_configuredCustomSources.Contains(sourceAppUserModelId)) return _enabledSources.Contains(sourceAppUserModelId);
+        if (PlayerSourceIdentity.OptionalSources.Contains(NormalizeSource(sourceAppUserModelId), StringComparer.OrdinalIgnoreCase)) return false;
         if (PlayerSourceIdentity.NormalizeAdditional(sourceAppUserModelId) is { } additional) return _enabledSources.Contains(additional);
         if (!IsBrowserSource(sourceAppUserModelId)) return true;
         return _enabledSources.Contains("Browser");
@@ -1029,7 +1030,7 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
         {
             foreach (var item in order)
             {
-                var normalized = NormalizeRecognitionSource(item);
+                var normalized = enabledSources.Contains(item) ? item : NormalizeRecognitionSource(item);
                 if (!string.IsNullOrWhiteSpace(normalized) &&
                     enabledSources.Contains(normalized) &&
                     seen.Add(normalized))

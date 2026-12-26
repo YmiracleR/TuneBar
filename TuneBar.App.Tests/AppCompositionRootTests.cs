@@ -37,9 +37,9 @@ public sealed class AppCompositionRootTests
         using var root = CreateRoot();
         var sources = root.GetEnabledPlayerSources(settings);
 
-        Assert.Equal(["Netease", "Spotify", "Example.Player!Music"], sources);
+        Assert.Equal(["Netease", "Example.Player!Music"], sources);
         settings.EnableBrowser = true;
-        Assert.Equal(["Netease", "Spotify", "Browser", "Example.Player!Music"], root.GetEnabledPlayerSources(settings));
+        Assert.Equal(["Netease", "Browser", "Example.Player!Music"], root.GetEnabledPlayerSources(settings));
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class AppCompositionRootTests
     {
         using var root = CreateRoot();
         var settings = new AppSettings();
-        Assert.Equal(["QQMusic", "Netease", "Kugou", "Spotify", "AppleMusic", "SodaMusic", "Foobar2000"], root.GetEnabledPlayerSources(settings));
+        Assert.Equal(["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic"], root.GetEnabledPlayerSources(settings));
         Assert.True(settings.AddCustomPlayerSource("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "旧 Apple", enabled: false));
         Assert.True(settings.AddCustomPlayerSource("foobar2000", "旧 foobar", enabled: false));
         var enabled = root.GetEnabledPlayerSources(settings);

@@ -92,6 +92,7 @@ public sealed class AppSettingsLyricProviderTests
         {
             var store = new SettingsStore(Path.Combine(directory, "settings.json"));
             var settings = new AppSettings();
+            Assert.True(settings.AddCustomPlayerSource("Spotify", "Spotify"));
             var providers = PlayerSourceSettings.CreateDefaultLyricProviders();
             providers.Reverse();
             providers[0] = providers[0] with { Enabled = false };

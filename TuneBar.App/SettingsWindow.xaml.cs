@@ -525,10 +525,8 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             EnableNetease = _settings.EnableNetease,
             EnableQQMusic = _settings.EnableQQMusic,
             EnableKugou = _settings.EnableKugou,
-            EnableSpotify = _settings.EnableSpotify,
             EnableAppleMusic = _settings.EnableAppleMusic,
             EnableSodaMusic = _settings.EnableSodaMusic,
-            EnableFoobar2000 = _settings.EnableFoobar2000,
             EnableBrowser = _settings.EnableBrowser,
             PlayerLyricOffsets = _settings.PlayerSources.ToDictionary(
                 pair => pair.Key,
@@ -748,9 +746,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             case "enableKugou":
                 _settings.EnableKugou = ReadBool(element, _settings.EnableKugou);
                 break;
-            case "enableSpotify":
-                _settings.EnableSpotify = ReadBool(element, _settings.EnableSpotify);
-                break;
             case "enableBrowser":
                 _settings.EnableBrowser = ReadBool(element, _settings.EnableBrowser);
                 break;
@@ -759,9 +754,6 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
                 break;
             case "enableSodaMusic":
                 _settings.EnableSodaMusic = ReadBool(element, _settings.EnableSodaMusic);
-                break;
-            case "enableFoobar2000":
-                _settings.EnableFoobar2000 = ReadBool(element, _settings.EnableFoobar2000);
                 break;
             case "showLyricsOnStartup":
                 _settings.ShowLyricsOnStartup = ReadBool(element, _settings.ShowLyricsOnStartup);
@@ -1280,10 +1272,8 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         public bool EnableNetease { get; set; }
         public bool EnableQQMusic { get; set; }
         public bool EnableKugou { get; set; }
-        public bool EnableSpotify { get; set; }
         public bool EnableAppleMusic { get; set; }
         public bool EnableSodaMusic { get; set; }
-        public bool EnableFoobar2000 { get; set; }
         public bool EnableBrowser { get; set; }
         public Dictionary<string, int> PlayerLyricOffsets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<LyricProviderPreference>> PlayerLyricProviders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
