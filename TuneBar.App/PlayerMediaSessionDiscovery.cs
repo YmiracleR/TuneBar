@@ -46,7 +46,9 @@ internal static class PlayerMediaSessionDiscovery
 
             var normalized = SmtcMusicSessionProvider.NormalizeSource(id);
             var isBuiltIn = normalized != "Browser" && PlayerSourceIdentity.BuiltInOrder.Contains(normalized, StringComparer.OrdinalIgnoreCase);
-            var name = id.Contains('!') ? id[(id.LastIndexOf('!') + 1)..] : id;
+            var name = DouyinDesktopIdentity.Matches(id)
+                ? DouyinDesktopIdentity.DisplayName
+                : id.Contains('!') ? id[(id.LastIndexOf('!') + 1)..] : id;
             if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
                 name = Path.GetFileNameWithoutExtension(name);

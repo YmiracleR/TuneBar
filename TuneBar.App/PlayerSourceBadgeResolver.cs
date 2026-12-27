@@ -8,6 +8,7 @@ internal readonly record struct PlayerSourceBadge(string DisplayName, string Ico
 internal static class PlayerSourceBadgeResolver
 {
     private static readonly ConcurrentDictionary<string, string> IconCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Lazy<string> DouyinIcon = new(() => PlayerIconResolver.ResolveDataUrl(DouyinDesktopIdentity.RegisteredAppId));
     private static readonly Dictionary<string, (string Name, string FileName)> BuiltInSources =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -40,24 +41,33 @@ internal static class PlayerSourceBadgeResolver
             return new PlayerSourceBadge(builtIn.Name, LoadAsset(builtIn.FileName), false);
         }
 
+        var isDouyin = DouyinDesktopIdentity.Matches(source);
+        var displayName = isDouyin && (custom is null || DouyinDesktopIdentity.Matches(custom.DisplayName))
+            ? DouyinDesktopIdentity.DisplayName
+            : custom?.DisplayName ?? source;
         if (custom is null)
         {
-            return new PlayerSourceBadge(source, LoadAsset("Presets/music-player.svg"), true);
+            return ResolveFallback(displayName, isDouyin);
         }
 
         if (custom.IconDataUrl.Length > 0)
         {
-            return new PlayerSourceBadge(custom.DisplayName, custom.IconDataUrl, false);
+            return new PlayerSourceBadge(displayName, custom.IconDataUrl, false);
         }
 
         if (PresetPlayerIcon.TryNormalize(custom.PresetIconId, custom.PresetIconColor,
                 out var presetId, out var presetColor) && presetId.Length > 0)
         {
-            return new PlayerSourceBadge(custom.DisplayName, BuildPresetIcon(presetId, presetColor), false);
+            return new PlayerSourceBadge(displayName, BuildPresetIcon(presetId, presetColor), false);
         }
 
-        return new PlayerSourceBadge(custom.DisplayName, LoadAsset("Presets/music-player.svg"), true);
+        return ResolveFallback(displayName, isDouyin);
     }
+
+    private static PlayerSourceBadge ResolveFallback(string displayName, bool isDouyin) =>
+        isDouyin && DouyinIcon.Value is { Length: > 0 } icon
+            ? new PlayerSourceBadge(displayName, icon, false)
+            : new PlayerSourceBadge(displayName, LoadAsset("Presets/music-player.svg"), true);
 
     private static string BuildPresetIcon(string id, string color) => IconCache.GetOrAdd(
         $"preset:{id}:{color}", _ =>

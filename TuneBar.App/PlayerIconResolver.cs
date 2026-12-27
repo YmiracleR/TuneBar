@@ -17,6 +17,9 @@ internal static class PlayerIconResolver
             return string.Empty;
         }
 
+        var isDouyin = DouyinDesktopIdentity.Matches(value);
+        if (isDouyin) value = DouyinDesktopIdentity.RegisteredAppId;
+
         if (ResolvedIcons.TryGetValue(value, out var cached))
         {
             return cached;
@@ -29,7 +32,7 @@ internal static class PlayerIconResolver
             return dataUrl;
         }
 
-        return TryResolveActiveAudioSessionIcon() ?? string.Empty;
+        return isDouyin ? string.Empty : TryResolveActiveAudioSessionIcon() ?? string.Empty;
     }
 
     internal static bool IsPackagedUserModelId(string? userModelId) => userModelId?.Contains('!') == true;

@@ -10,6 +10,8 @@ public sealed class ProcessExecutablePathResolverTests
     [InlineData("qqmusic.EXE", "qqmusic")]
     [InlineData(@"C:\Program Files\Soda Music\SodaMusic.exe", "SodaMusic")]
     [InlineData(" QQMusic.exe ", "QQMusic")]
+    [InlineData("electron.app.douyin", "douyin")]
+    [InlineData("COM.BYTEDANCE.DOUYIN.DESKTOP", "douyin")]
     public void DerivesProcessNameFromExecutableIdentifiers(string identifier, string expected)
     {
         Assert.Equal(expected, ProcessExecutablePathResolver.GetProcessNameCandidate(identifier));
@@ -19,6 +21,7 @@ public sealed class ProcessExecutablePathResolverTests
     [InlineData("汽水音乐")]
     [InlineData("com.soda.music")]
     [InlineData("Microsoft.VisualStudioCode")]
+    [InlineData("electron.app.douyinlive")]
     [InlineData("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App")]
     [InlineData("")]
     [InlineData(null)]

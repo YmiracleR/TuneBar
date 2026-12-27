@@ -290,9 +290,15 @@ internal static class AppAudioVolumeService
         return matchedAny;
     }
 
-    private static HashSet<string> BuildMatchTokens(string? sourceApp, string? aumid)
+    internal static HashSet<string> BuildMatchTokens(string? sourceApp, string? aumid)
     {
         var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (DouyinDesktopIdentity.Matches(sourceApp) || DouyinDesktopIdentity.Matches(aumid))
+        {
+            tokens.Add(DouyinDesktopIdentity.ProcessName);
+            return tokens;
+        }
+
         if (!string.IsNullOrWhiteSpace(sourceApp))
         {
             var trimmed = sourceApp.Trim();
@@ -337,7 +343,7 @@ internal static class AppAudioVolumeService
         return tokens;
     }
 
-    private static bool MatchesTokens(HashSet<string> tokens, string? processName, string? sessionId)
+    internal static bool MatchesTokens(HashSet<string> tokens, string? processName, string? sessionId)
     {
         if (!string.IsNullOrWhiteSpace(processName))
         {
@@ -346,7 +352,9 @@ internal static class AppAudioVolumeService
                 // Exact process name match first; only allow prefix match for longer specific tokens
                 // (never token.Contains(processName), which would falsely match "QQ" against "QQMusic").
                 if (string.Equals(processName, token, StringComparison.OrdinalIgnoreCase) ||
-                    (token.Length >= 5 && processName.StartsWith(token, StringComparison.OrdinalIgnoreCase)))
+                    (token.Length >= 5 &&
+                     !token.Equals(DouyinDesktopIdentity.ProcessName, StringComparison.OrdinalIgnoreCase) &&
+                     processName.StartsWith(token, StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;
                 }

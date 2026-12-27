@@ -47,6 +47,11 @@ internal static class ProcessExecutablePathResolver
     internal static string? GetProcessNameCandidate(string? userModelId)
     {
         var value = userModelId?.Trim();
+        if (DouyinDesktopIdentity.Matches(value))
+        {
+            return DouyinDesktopIdentity.ProcessName;
+        }
+
         if (string.IsNullOrEmpty(value) || !value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
             return null;

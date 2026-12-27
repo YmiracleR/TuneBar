@@ -24,6 +24,7 @@ public sealed class PlayerSourceBadgeResolverTests
     [Theory]
     [InlineData("Custom.Player")]
     [InlineData("foobar2000")]
+    [InlineData("electron.app.douyin")]
     public void CustomSourceUsesItsSettingsCardImage(string source)
     {
         var icon = "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(
@@ -57,5 +58,13 @@ public sealed class PlayerSourceBadgeResolverTests
         Assert.Contains("fill=\"#EF4444\"", svg);
         Assert.Contains("M12 2a10 10", svg);
         Assert.False(badge.UsesDefaultIcon);
+    }
+
+    [Fact]
+    public void DouyinMediaSessionUsesThePlayerName()
+    {
+        var badge = PlayerSourceBadgeResolver.Resolve("electron.app.douyin", new AppSettings());
+
+        Assert.Equal(DouyinDesktopIdentity.DisplayName, badge.DisplayName);
     }
 }
