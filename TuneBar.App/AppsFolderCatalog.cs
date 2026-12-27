@@ -42,6 +42,13 @@ internal sealed class AppsFolderCatalog
             }
         }
 
+        if (DouyinDesktopIdentity.Matches(value) &&
+            _entries.FirstOrDefault(entry => string.Equals(
+                entry.UserModelId, DouyinDesktopIdentity.RegisteredAppId, StringComparison.OrdinalIgnoreCase)) is { } douyin)
+        {
+            return douyin.UserModelId;
+        }
+
         foreach (var entry in _entries)
         {
             if (string.Equals(entry.DisplayName, value, StringComparison.OrdinalIgnoreCase))

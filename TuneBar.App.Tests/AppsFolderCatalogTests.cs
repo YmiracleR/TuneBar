@@ -9,7 +9,8 @@ public sealed class AppsFolderCatalogTests
     [
         new RegisteredAppEntry("汽水音乐", "com.soda.music"),
         new RegisteredAppEntry("Visual Studio Code", "Microsoft.VisualStudioCode"),
-        new RegisteredAppEntry("QQ", "QQ")
+        new RegisteredAppEntry("QQ", "QQ"),
+        new RegisteredAppEntry("抖音", "com.bytedance.douyin.desktop")
     ]);
 
     [Theory]
@@ -19,6 +20,8 @@ public sealed class AppsFolderCatalogTests
     [InlineData("Visual Studio Code", "Microsoft.VisualStudioCode")]
     [InlineData("Microsoft.VisualStudioCode", "Microsoft.VisualStudioCode")]
     [InlineData(" 汽水音乐 ", "com.soda.music")]
+    [InlineData("electron.app.douyin", "com.bytedance.douyin.desktop")]
+    [InlineData("com.bytedance.douyin.desktop", "com.bytedance.douyin.desktop")]
     public void ResolvesRegisteredUserModelIdFromIdOrDisplayName(string identifier, string expected)
     {
         Assert.Equal(expected, Catalog.TryResolveUserModelId(identifier));
@@ -26,6 +29,7 @@ public sealed class AppsFolderCatalogTests
 
     [Theory]
     [InlineData("QQMusic.exe")]
+    [InlineData("electron.app.douyinlive")]
     [InlineData("https://pixpin.cn")]
     [InlineData("CNEventWindowClass")]
     [InlineData("")]
