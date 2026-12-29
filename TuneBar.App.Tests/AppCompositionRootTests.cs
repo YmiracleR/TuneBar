@@ -28,6 +28,7 @@ public sealed class AppCompositionRootTests
             EnableSpotify = true,
             EnableAppleMusic = false,
             EnableSodaMusic = false,
+            EnableDouyin = false,
             EnableFoobar2000 = false
         };
         Assert.True(settings.AddCustomPlayerSource("Example.Player!Music", "示例播放器"));
@@ -47,7 +48,7 @@ public sealed class AppCompositionRootTests
     {
         using var root = CreateRoot();
         var settings = new AppSettings();
-        Assert.Equal(["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic"], root.GetEnabledPlayerSources(settings));
+        Assert.Equal(["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Douyin"], root.GetEnabledPlayerSources(settings));
         Assert.True(settings.AddCustomPlayerSource("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "旧 Apple", enabled: false));
         Assert.True(settings.AddCustomPlayerSource("foobar2000", "旧 foobar", enabled: false));
         var enabled = root.GetEnabledPlayerSources(settings);

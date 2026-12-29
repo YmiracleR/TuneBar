@@ -26,6 +26,7 @@ async function openSettings(useSettings) {
       enableControlPanel: true, showCover: true, controlPanelTriggerMethod: "Click",
       controlPanelTriggerCover: true, controlPanelTriggerLyrics: false, windowWidth: 420,
       enableQQMusic: true, enableNetease: true, enableKugou: true, enableSpotify: true, enableFoobar2000: true,
+      enableDouyin: true,
       sourceRecognitionOrder: ["QQMusic", "Netease", "Kugou", "Spotify", "AppleMusic", "SodaMusic", "Foobar2000", "Browser"],
       quickPlayerSources: ["QQMusic", "Netease", "Kugou"]
     };
@@ -88,7 +89,7 @@ describe("playback panel settings in the current settings page", () => {
     };
     expect(values()).toEqual(["QQMusic", "Netease", "Kugou"]);
     const cards = () => [...window.document.querySelectorAll("[data-player-card]")].map(card => card.dataset.playerCard);
-    expect(cards()).toEqual(["qqmusic", "netease", "kugou", "applemusic", "sodamusic", "browser"]);
+    expect(cards()).toEqual(["qqmusic", "netease", "kugou", "applemusic", "sodamusic", "douyin", "browser"]);
     settings.customPlayerSources = [{ sourceAppUserModelId: "Spotify.exe", displayName: "Spotify", enabled: true }];
     loadSavedSettings();
     expect(cards()).toContain("custom-Spotify.exe");
@@ -100,6 +101,26 @@ describe("playback panel settings in the current settings page", () => {
     settings.quickPlayerSources = expected;
     loadSavedSettings();
     expect(values()).toEqual(expected);
+  }));
+
+  it("shows Douyin as a built-in source with its installed icon and recognition setting", () => openSettings(({ window, settings, messages, loadSavedSettings }) => {
+    const { document } = window;
+    const logo = "data:image/png;base64,iVBORw0KGgo=";
+    settings.douyinIconDataUrl = logo;
+    loadSavedSettings();
+
+    const card = document.querySelector('[data-player-card="douyin"]');
+    expect(card.classList.contains("enabled")).toBe(true);
+    expect(card.querySelector("img").getAttribute("src")).toBe(logo);
+    expect(document.querySelector('[data-quick-player-slot] option[value="Douyin"]')).not.toBeNull();
+
+    document.querySelector("#playerSettingsDialog").showModal = function () { this.setAttribute("open", ""); };
+    card.querySelector("[data-player-settings]").click();
+    expect(document.querySelector("#removePlayerSourceButton").hidden).toBe(true);
+    const toggle = document.querySelector("#playerRecognitionToggle");
+    toggle.checked = false;
+    toggle.dispatchEvent(new window.Event("change", { bubbles: true }));
+    expect(messages.at(-1).payload).toEqual({ key: "enableDouyin", value: false });
   }));
 
   it("sends on and off changes and keeps the trigger choices when re-enabled", () => openSettings(({ control, clickSetting }) => {

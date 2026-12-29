@@ -132,6 +132,7 @@ public sealed class AppSettings
 
     public bool EnableAppleMusic { get; set; } = true;
     public bool EnableSodaMusic { get; set; } = true;
+    public bool EnableDouyin { get; set; } = true;
     public bool EnableBrowser { get; set; }
 
     // Retain these values for older builds that still show the players as defaults.
@@ -411,6 +412,15 @@ public sealed class AppSettings
 
     public void NormalizePlayerSources()
     {
+        var legacyDouyin = CustomPlayerSources?.FirstOrDefault(source =>
+            source is not null && DouyinDesktopIdentity.Matches(source.SourceAppUserModelId));
+        if (legacyDouyin is not null)
+        {
+            EnableDouyin = legacyDouyin.Enabled;
+            SourceRecognitionOrder = ReplaceDouyinAliases(SourceRecognitionOrder);
+            QuickPlayerSources = ReplaceDouyinAliases(QuickPlayerSources);
+        }
+
         CustomPlayerSources = (CustomPlayerSources ?? [])
             .Where(source => source is not null && IsValidCustomSourceId(source.SourceAppUserModelId))
             .Select(source =>
@@ -449,7 +459,10 @@ public sealed class AppSettings
         }
         foreach (var source in normalized.Keys.ToList())
         {
-            if (current.TryGetValue(source, out var sourceSettings) && sourceSettings is not null)
+            var legacyId = source == DouyinDesktopIdentity.SourceId ? legacyDouyin?.SourceAppUserModelId : null;
+            var sourceSettings = legacyId is null ? null : current.GetValueOrDefault(legacyId.Trim());
+            sourceSettings ??= current.GetValueOrDefault(source);
+            if (sourceSettings is not null)
             {
                 normalized[source] = new PlayerSourceSettings
                 {
@@ -461,6 +474,10 @@ public sealed class AppSettings
 
         PlayerSources = normalized;
     }
+
+    private static List<string> ReplaceDouyinAliases(IEnumerable<string>? sources) =>
+        (sources ?? []).Select(source => DouyinDesktopIdentity.Matches(source) ? DouyinDesktopIdentity.SourceId : source)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     public bool AddCustomPlayerSource(string? sourceId, string? displayName, string? iconDataUrl = null,
         string? presetIconId = null, string? presetIconColor = null, bool enabled = true,
@@ -532,6 +549,7 @@ public sealed class AppSettings
     private static bool IsValidCustomSourceId(string? sourceId) =>
         !string.IsNullOrWhiteSpace(sourceId) && sourceId.Length <= 256 &&
         !sourceId.Any(char.IsControl) && !ReservedLegacyPlayerSources.Contains(sourceId.Trim(), StringComparer.OrdinalIgnoreCase) &&
+        !DouyinDesktopIdentity.Matches(sourceId) &&
         !string.Equals(sourceId.Trim(), "neteasemusic", StringComparison.OrdinalIgnoreCase);
 
     private static string NormalizeCustomDisplayName(string? name, string sourceId)

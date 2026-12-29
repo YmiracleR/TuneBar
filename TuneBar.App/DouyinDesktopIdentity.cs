@@ -2,6 +2,7 @@ namespace TuneBar.App;
 
 internal static class DouyinDesktopIdentity
 {
+    internal const string SourceId = "Douyin";
     internal const string MediaSessionId = "electron.app.douyin";
     internal const string RegisteredAppId = "com.bytedance.douyin.desktop";
     internal const string ProcessName = "douyin";

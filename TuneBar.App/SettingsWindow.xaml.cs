@@ -527,6 +527,8 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
             EnableKugou = _settings.EnableKugou,
             EnableAppleMusic = _settings.EnableAppleMusic,
             EnableSodaMusic = _settings.EnableSodaMusic,
+            EnableDouyin = _settings.EnableDouyin,
+            DouyinIconDataUrl = PlayerSourceBadgeResolver.Resolve(DouyinDesktopIdentity.SourceId, _settings).IconDataUri,
             EnableBrowser = _settings.EnableBrowser,
             PlayerLyricOffsets = _settings.PlayerSources.ToDictionary(
                 pair => pair.Key,
@@ -754,6 +756,9 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
                 break;
             case "enableSodaMusic":
                 _settings.EnableSodaMusic = ReadBool(element, _settings.EnableSodaMusic);
+                break;
+            case "enableDouyin":
+                _settings.EnableDouyin = ReadBool(element, _settings.EnableDouyin);
                 break;
             case "showLyricsOnStartup":
                 _settings.ShowLyricsOnStartup = ReadBool(element, _settings.ShowLyricsOnStartup);
@@ -1175,6 +1180,7 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
 
     private static void CopySettings(AppSettings source, AppSettings target)
     {
+        source.NormalizePlayerSources();
         target.SourceRecognitionOrder = source.SourceRecognitionOrder.ToList();
         target.QuickPlayerSources = source.GetQuickPlayerSources();
         target.CustomPlayerSources = source.CustomPlayerSources.ToList();
@@ -1184,9 +1190,9 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         target.EnableSpotify = source.EnableSpotify;
         target.EnableAppleMusic = source.EnableAppleMusic;
         target.EnableSodaMusic = source.EnableSodaMusic;
+        target.EnableDouyin = source.EnableDouyin;
         target.EnableFoobar2000 = source.EnableFoobar2000;
         target.EnableBrowser = source.EnableBrowser;
-        source.NormalizePlayerSources();
         target.PlayerSources = source.PlayerSources.ToDictionary(
             pair => pair.Key,
             pair => pair.Value.Clone(),
@@ -1274,6 +1280,8 @@ public partial class SettingsWindow : Wpf.Ui.Controls.FluentWindow
         public bool EnableKugou { get; set; }
         public bool EnableAppleMusic { get; set; }
         public bool EnableSodaMusic { get; set; }
+        public bool EnableDouyin { get; set; }
+        public string DouyinIconDataUrl { get; set; } = string.Empty;
         public bool EnableBrowser { get; set; }
         public Dictionary<string, int> PlayerLyricOffsets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<LyricProviderPreference>> PlayerLyricProviders { get; set; } = new(StringComparer.OrdinalIgnoreCase);

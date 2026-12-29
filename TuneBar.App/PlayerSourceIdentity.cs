@@ -3,17 +3,22 @@ namespace TuneBar.App;
 internal static class PlayerSourceIdentity
 {
     internal static IReadOnlyList<string> BuiltInOrder { get; } =
-        ["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Browser"];
+        ["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", DouyinDesktopIdentity.SourceId, "Browser"];
 
     internal static IReadOnlyList<string> OptionalSources { get; } = ["Spotify", "Foobar2000"];
 
-    internal static string? NormalizeAdditional(string? source) => source?.Trim().ToLowerInvariant() switch
+    internal static string? NormalizeAdditional(string? source)
     {
-        "applemusic" or "appleinc.applemusicwin_nzyj5cx40ttqa!app" => "AppleMusic",
-        "sodamusic" or "汽水音乐" or "com.soda.music" => "SodaMusic",
-        "foobar2000" or "foobar2000.exe" => "Foobar2000",
-        _ => null
-    };
+        if (DouyinDesktopIdentity.Matches(source)) return DouyinDesktopIdentity.SourceId;
+
+        return source?.Trim().ToLowerInvariant() switch
+        {
+            "applemusic" or "appleinc.applemusicwin_nzyj5cx40ttqa!app" => "AppleMusic",
+            "sodamusic" or "汽水音乐" or "com.soda.music" => "SodaMusic",
+            "foobar2000" or "foobar2000.exe" => "Foobar2000",
+            _ => null
+        };
+    }
 
     internal static List<string> NormalizeOrder(IEnumerable<string>? order, IEnumerable<string> customSources)
     {

@@ -1065,6 +1065,8 @@ public sealed class SmtcMusicSessionProvider : IMusicSessionProvider, IMediaPlay
             return string.Empty;
         }
 
+        if (DouyinDesktopIdentity.Matches(source)) return DouyinDesktopIdentity.SourceId;
+
         if (source.Contains("qqmusic", StringComparison.OrdinalIgnoreCase))
         {
             return "QQMusic";

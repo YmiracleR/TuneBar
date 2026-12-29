@@ -98,6 +98,7 @@ internal sealed class AppCompositionRoot : IAppCompositionRoot
             .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (settings.EnableAppleMusic && !overridden.Contains("AppleMusic")) sources.Add("AppleMusic");
         if (settings.EnableSodaMusic && !overridden.Contains("SodaMusic")) sources.Add("SodaMusic");
+        if (settings.EnableDouyin) sources.Add(DouyinDesktopIdentity.SourceId);
         if (settings.EnableBrowser) sources.Add("Browser");
         sources.AddRange(settings.CustomPlayerSources.Where(source => source.Enabled)
             .Select(source => source.SourceAppUserModelId));

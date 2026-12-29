@@ -38,6 +38,7 @@ internal readonly record struct AppSettingsChangeSet(
             current.EnableKugou != next.EnableKugou ||
             current.EnableAppleMusic != next.EnableAppleMusic ||
             current.EnableSodaMusic != next.EnableSodaMusic ||
+            current.EnableDouyin != next.EnableDouyin ||
             current.EnableBrowser != next.EnableBrowser ||
             !current.CustomPlayerSources.SequenceEqual(next.CustomPlayerSources) ||
             !AreSameStrings(current.SourceRecognitionOrder, next.SourceRecognitionOrder);

@@ -13,6 +13,8 @@ public sealed class AdditionalPlayerSourceTests
     [InlineData("SodaMusic", "SodaMusic")]
     [InlineData("汽水音乐", "SodaMusic")]
     [InlineData("com.soda.music", "SodaMusic")]
+    [InlineData("electron.app.douyin", "Douyin")]
+    [InlineData("com.bytedance.douyin.desktop", "Douyin")]
     public void KnownSessionIdentitiesUseTheirOwnRecognitionToggle(string session, string canonical)
     {
         Assert.Equal(canonical, SmtcMusicSessionProvider.NormalizeSource(session));
@@ -56,15 +58,16 @@ public sealed class AdditionalPlayerSourceTests
     public void MissingPlayersAreInsertedBeforeBrowserWithoutReorderingExistingPlayers()
     {
         var order = PlayerSourceIdentity.NormalizeOrder(["Spotify", "QQMusic", "Netease", "Kugou", "Browser"], []);
-        Assert.Equal(["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Browser"], order);
+        Assert.Equal(["QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Douyin", "Browser"], order);
         Assert.Equal(order, PlayerSourceIdentity.NormalizeOrder(order, []));
-        var movedBrowser = new[] { "Browser", "QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic" };
+        var movedBrowser = new[] { "Browser", "QQMusic", "Netease", "Kugou", "AppleMusic", "SodaMusic", "Douyin" };
         Assert.Equal(movedBrowser, PlayerSourceIdentity.NormalizeOrder(movedBrowser, []));
     }
 
     [Theory]
     [InlineData(nameof(AppSettings.EnableAppleMusic))]
     [InlineData(nameof(AppSettings.EnableSodaMusic))]
+    [InlineData(nameof(AppSettings.EnableDouyin))]
     public void RecognitionChoicesSurviveCloneCopyAndSerialization(string field)
     {
         var current = new AppSettings();
@@ -127,5 +130,40 @@ public sealed class AdditionalPlayerSourceTests
             Assert.True(provider.CanUseSource(session));
         }
         finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("electron.app.douyin", false)]
+    [InlineData("DOUYIN.EXE", true)]
+    public void LegacyCustomDouyinBecomesOneBuiltInSourceWithItsPreferences(string legacyId, bool enabled)
+    {
+        var providers = PlayerSourceSettings.CreateDefaultLyricProviders();
+        providers.Reverse();
+        providers[0] = providers[0] with { Enabled = false };
+        var previous = new
+        {
+            CustomPlayerSources = new[] { new CustomPlayerSource(legacyId, "我的抖音", enabled) },
+            SourceRecognitionOrder = new[] { "QQMusic", legacyId, "Browser" },
+            QuickPlayerSources = new[] { "QQMusic", legacyId, "Kugou" },
+            PlayerSources = new Dictionary<string, PlayerSourceSettings>
+            {
+                [legacyId] = new() { LyricOffsetMilliseconds = -375, LyricProviders = providers }
+            }
+        };
+        var settings = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(previous))!;
+        settings.NormalizePlayerSources();
+
+        Assert.Empty(settings.CustomPlayerSources);
+        Assert.False(settings.AddCustomPlayerSource("com.bytedance.douyin.desktop", "重复项"));
+        Assert.Equal(enabled, settings.EnableDouyin);
+        Assert.Equal(["QQMusic", "Douyin", "Browser"], settings.SourceRecognitionOrder);
+        Assert.Equal(["QQMusic", "Douyin", "Kugou"], settings.GetQuickPlayerSources());
+        Assert.Equal(-375, settings.GetPlayerLyricOffsetMilliseconds("electron.app.douyin"));
+        Assert.Equal(providers, settings.GetPlayerLyricProviders("Douyin"));
+
+        settings.EnableDouyin = !enabled;
+        var roundTrip = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!.Clone();
+        Assert.Equal(!enabled, roundTrip.EnableDouyin);
+        Assert.Equal(-375, roundTrip.GetPlayerLyricOffsetMilliseconds("Douyin"));
     }
 }

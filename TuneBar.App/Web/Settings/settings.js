@@ -4,6 +4,7 @@
       { id: "kugou", name: window.taskbarLyricsI18n.t("UI_KugouMusic"), adapter: "Kugou", settingKey: "enableKugou", icon: "../../Assets/PlayerIcons/酷狗音乐.png" },
       { id: "applemusic", name: "Apple Music", adapter: "AppleMusic", settingKey: "enableAppleMusic", icon: "../../Assets/PlayerIcons/Apple Music.png.png" },
       { id: "sodamusic", name: window.taskbarLyricsI18n.t("UI_SodaMusic"), adapter: "SodaMusic", settingKey: "enableSodaMusic", icon: "../../Assets/PlayerIcons/Soda Music.png" },
+      { id: "douyin", name: window.taskbarLyricsI18n.t("UI_Douyin"), adapter: "Douyin", settingKey: "enableDouyin" },
       { id: "browser", name: window.taskbarLyricsI18n.t("UI_Browser"), adapter: "Browser", settingKey: "enableBrowser", icon: "../../Assets/PlayerIcons/Browser.png" }
     ];
     const lyricProviderDefaults = [
@@ -1958,7 +1959,9 @@
         return Number.isFinite(value) ? Math.max(-5000, Math.min(5000, Math.round(value))) : 0;
       };
       const customSources = Array.isArray(nextState.customPlayerSources) ? nextState.customPlayerSources : [];
-      const defaults = sourceCatalogDefaults.slice();
+      const defaults = sourceCatalogDefaults.map(source => source.id === "douyin"
+        ? { ...source, icon: safeSessionIcon(nextState.douyinIconDataUrl) }
+        : source);
       const allSources = defaults.concat(customSources.map(source => ({
         id: `custom-${encodeURIComponent(source.sourceAppUserModelId)}`,
         adapter: source.sourceAppUserModelId,
