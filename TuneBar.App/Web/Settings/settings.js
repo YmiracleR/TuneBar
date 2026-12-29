@@ -192,33 +192,73 @@
 
     function renderSources() {
       const grid = $("#sourceGrid");
-      grid.innerHTML = sourceCatalog.map(source => `
+      let enabled = 0;
+      grid.innerHTML = sourceCatalog.map(source => {
+        const priority = source.enabled ? ++enabled : null;
+        return `
         <article class="source-card ${source.enabled ? "enabled" : ""}" data-player-card="${escapeHtml(source.id)}">
           <button class="source-drag-handle" type="button" draggable="true" data-player-drag-id="${escapeHtml(source.id)}" aria-label="${window.taskbarLyricsI18n.t("UI_Drag")} ${escapeHtml(source.name)} ${window.taskbarLyricsI18n.t("UI_ToChangePriorityDuringSimultaneousPlayback")}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${window.taskbarLyricsI18n.t("UI_DragToChangePlayerPriorityOrPressAltArrow")}">
+            <span class="source-priority-row" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 4h.01M11 4h.01M5 8h.01M11 8h.01M5 12h.01M11 12h.01"/></svg>${priority === null ? "" : `<span class="source-priority">#${priority}</span>`}</span>
             <span class="source-logo ${source.custom ? "custom-player-icon" : ""}" aria-hidden="true">${playerIcon(source)}</span>
             <span class="source-info"><strong>${escapeHtml(source.name)}</strong><small>${source.enabled ? window.taskbarLyricsI18n.t("UI_Enabled") : window.taskbarLyricsI18n.t("UI_Disabled")} · ${formatPlayerOffset(getPlayerOffset(source))}</small></span>
           </button>
+          <label class="switch small source-recognition"><input type="checkbox" role="switch" data-player-enabled="${escapeHtml(source.id)}" aria-label="${escapeHtml(`${window.taskbarLyricsI18n.t("UI_EnablePlayerRecognition")} · ${source.name}`)}" ${source.enabled ? "checked" : ""}><span class="switch-track"></span></label>
           <button class="source-settings-button" type="button" data-player-settings="${escapeHtml(source.id)}" aria-label="${window.taskbarLyricsI18n.t("UI_Open")} ${escapeHtml(source.name)} ${window.taskbarLyricsI18n.t("UI_Settings")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.25A3.25 3.25 0 1 0 12 8.75a3.25 3.25 0 0 0 0 6.5Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.1 13.3a7.5 7.5 0 0 0 0-2.6l2-1.55-2-3.46-2.5 1a7.6 7.6 0 0 0-2.25-1.3L14 2.75h-4l-.35 2.64A7.6 7.6 0 0 0 7.4 6.7l-2.5-1-2 3.46 2 1.55a7.5 7.5 0 0 0 0 2.6l-2 1.55 2 3.46 2.5-1a7.6 7.6 0 0 0 2.25 1.3l.35 2.64h4l.35-2.64a7.6 7.6 0 0 0 2.25-1.3l2.5 1 2-3.46-2-1.55Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>
-        </article>`).join("");
-      const enabled = sourceCatalog.filter(source => source.enabled).length;
+        </article>`;
+      }).join("");
       $("#sourceCount").textContent = window.taskbarLyricsI18n.format("UI_Enabled_6", enabled, sourceCatalog.length);
       renderQuickPlayerSources();
+    }
+
+    const quickPlayerSelection = () => state.quickPlayerSources ?? sourceCatalogDefaults.slice(0, 3).map(source => source.adapter);
+
+    function quickPlayerOptions(index) {
+      const adapter = quickPlayerSelection()[index];
+      return sourceCatalog.filter(source => source.enabled || source.adapter === adapter);
     }
 
     function renderQuickPlayerSources() {
       const group = $("#quickPlayerSources");
       if (!group || !state) return;
-      const selected = state.quickPlayerSources ?? sourceCatalogDefaults.slice(0, 3).map(source => source.adapter);
+      if (group.contains(activeSelectTrigger)) closeSelect(document.activeElement === $("#selectListbox"));
+      const focusedSlot = group.contains(document.activeElement) ? document.activeElement.dataset.quickPlayerSlot : undefined;
+      const selected = quickPlayerSelection();
       group.innerHTML = Array.from({ length: 3 }, (_, index) => {
-        const current = selected[index];
-        const options = sourceCatalog.filter(source => source.enabled || source.adapter === current).map(source => {
-          const label = source.enabled ? source.name : `${source.name} · ${window.taskbarLyricsI18n.t("UI_Disabled")}`;
-          const status = source.adapter === current ? "selected" : "";
-          return `<option value="${escapeHtml(source.adapter)}" ${status}>${escapeHtml(label)}</option>`;
-        }).join("");
+        const available = quickPlayerOptions(index);
+        const current = available.find(source => source.adapter === selected[index]) ?? available[0];
         const label = window.taskbarLyricsI18n.format("UI_QuickPlayerSlot", index + 1);
-        return `<label>${escapeHtml(label)}<select data-quick-player-slot="${index}"><option value="" disabled hidden></option>${options}</select></label>`;
+        const valueLabel = current?.name ?? window.taskbarLyricsI18n.t("UI_Select");
+        const disabledStatus = current && !current.enabled ? `<span class="quick-player-disabled">${escapeHtml(window.taskbarLyricsI18n.t("UI_Disabled"))}</span>` : "";
+        return `<div class="quick-player-slot">
+          <span id="quickPlayerLabel-${index}" class="quick-player-label">${escapeHtml(label)}${disabledStatus}</span>
+          <span class="quick-player-control">
+            <span class="source-logo" aria-hidden="true">${current ? playerIcon(current) : defaultPlayerIcon()}</span>
+            <button class="control select-trigger" type="button" data-quick-player-slot="${index}" value="${escapeHtml(current?.adapter ?? "")}" aria-labelledby="quickPlayerLabel-${index} quickPlayerValue-${index}" aria-haspopup="listbox" aria-expanded="false" ${current ? "" : "disabled"}>
+              <span class="select-trigger-value" id="quickPlayerValue-${index}">${escapeHtml(valueLabel)}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </span>
+        </div>`;
       }).join("");
+      if (focusedSlot !== undefined) group.querySelector(`[data-quick-player-slot="${focusedSlot}"]`)?.focus({ preventScroll: true });
+    }
+
+    function commitQuickPlayerSource(index, value) {
+      const selected = quickPlayerSelection().slice();
+      const previouslySelected = selected.indexOf(value);
+      if (previouslySelected >= 0) selected[previouslySelected] = selected[index];
+      selected[index] = value;
+      state.quickPlayerSources = selected;
+      bridge.post({ type: "update", key: "quickPlayerSources", value: selected });
+      renderQuickPlayerSources();
+      markSaved();
+    }
+
+    function setPlayerRecognition(source, enabled) {
+      source.enabled = enabled;
+      const key = source.custom ? `customPlayerEnabled:${source.adapter}` : source.settingKey;
+      if (!source.custom) state[key] = enabled;
+      bridge.post({ type: "update", key, value: enabled });
     }
 
     function commitPlayerSourceOrder(order) {
@@ -1455,6 +1495,18 @@
       const chevronIcon = () => createFallbackIcon([{ d: "m6 9 6 6 6-6" }]);
       const checkIcon = () => createFallbackIcon([{ d: "M20 6 9 17l-5-5" }]);
       const infoIcon = () => createFallbackIcon([{ tag: "circle", cx: "12", cy: "12", r: "9" }, { d: "M12 16v-4m0-4h.01" }]);
+      const createPreview = () => {
+        const preview = document.createElement("div");
+        preview.className = "fallback-preview";
+        const cover = document.createElement("span");
+        cover.className = "fallback-cover";
+        cover.setAttribute("aria-hidden", "true");
+        cover.append(createFallbackIcon([{ d: "M9 17V5l10-2v12" }, { tag: "circle", cx: "6", cy: "17", r: "3" }, { tag: "circle", cx: "16", cy: "15", r: "3" }]));
+        const lines = document.createElement("div");
+        lines.className = "fallback-lines";
+        preview.append(cover, lines);
+        return preview;
+      };
 
       const spectrumPreviewBars = $("[data-primary-spectrum-bars]");
       if (spectrumPreviewBars) spectrumPreviewBars.replaceChildren(createFallbackSpectrumBars());
@@ -1467,15 +1519,6 @@
         row.className = "fallback-summary";
         const title = document.createElement("strong");
         title.textContent = name;
-        const preview = document.createElement("div");
-        preview.className = "fallback-preview";
-        const cover = document.createElement("span");
-        cover.className = "fallback-cover";
-        cover.textContent = "TL";
-        cover.setAttribute("aria-hidden", "true");
-        const lines = document.createElement("div");
-        lines.className = "fallback-lines";
-        preview.append(cover, lines);
         const change = document.createElement("button");
         change.type = "button";
         change.className = "fallback-toggle";
@@ -1485,7 +1528,7 @@
         const changeLabel = document.createElement("span");
         changeLabel.dataset.fallbackChangeLabel = "";
         change.append(changeLabel, chevronIcon());
-        row.append(title, preview);
+        row.append(title, createPreview());
         const editor = document.createElement("div");
         editor.className = "fallback-editor";
         editor.id = `fallback-editor-${key}`;
@@ -1510,16 +1553,7 @@
         row.className = "fallback-summary is-preview-only";
         const title = document.createElement("strong");
         title.textContent = text("UI_PlaybackPreviewLabel");
-        const preview = document.createElement("div");
-        preview.className = "fallback-preview";
-        const cover = document.createElement("span");
-        cover.className = "fallback-cover";
-        cover.textContent = "TL";
-        cover.setAttribute("aria-hidden", "true");
-        const lines = document.createElement("div");
-        lines.className = "fallback-lines";
-        preview.append(cover, lines);
-        row.append(title, preview);
+        row.append(title, createPreview());
         const editor = document.createElement("div");
         editor.className = "fallback-editor";
         editor.id = "fallback-editor-textMode";
@@ -1737,7 +1771,7 @@
     }
 
     function setControlValue(control, value) {
-      if (control.classList.contains("theme-segmented")) {
+      if (control.dataset.setting === "toolWindowTheme") {
         control.value = value;
         control.querySelectorAll("[data-theme-value]").forEach(option => {
           const selected = option.dataset.themeValue === value;
@@ -2040,26 +2074,41 @@
       popover.style.top = `${Math.max(margin, Math.min(window.innerHeight - height - margin, top))}px`;
     }
 
+    function getSelectData(trigger) {
+      const slot = trigger.dataset.quickPlayerSlot;
+      if (slot === undefined) {
+        const key = trigger.dataset.setting;
+        return { value: state[key], options: selectOptions[key] ?? [] };
+      }
+      const options = quickPlayerOptions(Number(slot)).map(source => ({
+        value: source.adapter,
+        label: source.enabled ? source.name : `${source.name} · ${window.taskbarLyricsI18n.t("UI_Disabled")}`,
+        icon: playerIcon(source)
+      }));
+      return { value: trigger.value, options };
+    }
+
     function renderSelectOptions() {
       if (!activeSelectTrigger) return;
-      const key = activeSelectTrigger.dataset.setting;
-      const options = selectOptions[key] ?? [];
+      const { options, value } = getSelectData(activeSelectTrigger);
       $("#selectListbox").innerHTML = options.map((option, index) => {
-        const selected = String(option.value) === String(state[key]);
-        return `<div id="selectOption-${index}" class="select-option${index === activeSelectIndex ? " is-active" : ""}" role="option" aria-selected="${selected}" data-option-index="${index}"><svg class="select-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${escapeHtml(option.label)}</span></div>`;
+        const selected = String(option.value) === String(value);
+        const icon = option.icon ? `<span class="select-option-icon" aria-hidden="true">${option.icon}</span>` : "";
+        return `<div id="selectOption-${index}" class="select-option${index === activeSelectIndex ? " is-active" : ""}" role="option" aria-selected="${selected}" data-option-index="${index}"><svg class="select-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${icon}<span class="select-option-label">${escapeHtml(option.label)}</span></div>`;
       }).join("");
       $("#selectListbox").setAttribute("aria-activedescendant", `selectOption-${activeSelectIndex}`);
-      $("#selectListbox").querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
+      $("#selectListbox").querySelector(".is-active")?.scrollIntoView?.({ block: "nearest" });
     }
 
     function openSelect(trigger, direction = 0) {
-      if (!state) return;
+      if (!state || trigger.disabled) return;
+      const { options, value } = getSelectData(trigger);
+      if (!options.length) return;
       closeColorPopover(false);
       if (activeSelectTrigger && activeSelectTrigger !== trigger) closeSelect(false);
       activeSelectTrigger = trigger;
-      const options = selectOptions[trigger.dataset.setting] ?? [];
-      const selectedIndex = options.findIndex(option => String(option.value) === String(state[trigger.dataset.setting]));
-      activeSelectIndex = direction < 0 ? options.length - 1 : direction > 0 ? Math.max(0, selectedIndex) : Math.max(0, selectedIndex);
+      const selectedIndex = options.findIndex(option => String(option.value) === String(value));
+      activeSelectIndex = direction < 0 ? options.length - 1 : Math.max(0, selectedIndex);
       trigger.setAttribute("aria-expanded", "true");
       trigger.setAttribute("aria-controls", "selectListbox");
       $("#selectPopover").setAttribute("data-state", "open");
@@ -2177,9 +2226,14 @@
 
     function chooseSelectOption(index) {
       if (!activeSelectTrigger) return;
-      const key = activeSelectTrigger.dataset.setting;
-      const option = (selectOptions[key] ?? [])[index];
+      const { setting: key, quickPlayerSlot } = activeSelectTrigger.dataset;
+      const option = getSelectData(activeSelectTrigger).options[index];
       if (!option) return;
+      if (quickPlayerSlot !== undefined) {
+        closeSelect(true);
+        commitQuickPlayerSource(Number(quickPlayerSlot), option.value);
+        return;
+      }
       if (key === "spectrumDisplayMode") {
         closeSelect(true);
         requestSpectrumDisplayMode(option.value);
@@ -2773,7 +2827,7 @@
         return;
       }
       if (event.target === $("#selectListbox") && activeSelectTrigger) {
-        const options = selectOptions[activeSelectTrigger.dataset.setting] ?? [];
+        const { options } = getSelectData(activeSelectTrigger);
         if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
           event.preventDefault();
           if (event.key === "Home") activeSelectIndex = 0;
@@ -2782,7 +2836,7 @@
           renderSelectOptions();
         } else if (["Enter", " "].includes(event.key)) { event.preventDefault(); chooseSelectOption(activeSelectIndex); }
         else if (event.key === "Escape") { event.preventDefault(); closeSelect(true); }
-        else if (event.key === "Tab") closeSelect(false);
+        else if (event.key === "Tab") closeSelect(true);
       } else if (event.key === "Escape" && $("#colorPopover").getAttribute("data-state") === "open") {
         event.preventDefault(); closeColorPopover(true);
       }
@@ -2840,20 +2894,6 @@
     });
 
     document.addEventListener("change", event => {
-      const quickPlayerSlot = event.target.closest("[data-quick-player-slot]");
-      if (quickPlayerSlot && state && quickPlayerSlot.value) {
-        const index = Number(quickPlayerSlot.dataset.quickPlayerSlot);
-        const selected = (state.quickPlayerSources ?? sourceCatalogDefaults.slice(0, 3).map(source => source.adapter)).slice();
-        const previouslySelected = selected.indexOf(quickPlayerSlot.value);
-        if (previouslySelected >= 0) selected[previouslySelected] = selected[index];
-        selected[index] = quickPlayerSlot.value;
-        state.quickPlayerSources = selected;
-        bridge.post({ type: "update", key: "quickPlayerSources", value: selected });
-        renderQuickPlayerSources();
-        $(`[data-quick-player-slot="${index}"]`)?.focus({ preventScroll: true });
-        markSaved();
-        return;
-      }
       const hotkeyToggle = event.target.closest("[data-hotkey-enabled]");
       if (hotkeyToggle) {
         const definition = state?.mediaHotkeys?.find(item => item.settingKey === hotkeyToggle.dataset.hotkeyEnabled);
@@ -2911,21 +2951,25 @@
         return;
       }
 
+      const sourceToggle = event.target.closest("[data-player-enabled]");
+      if (sourceToggle) {
+        const source = sourceCatalog.find(item => item.id === sourceToggle.dataset.playerEnabled);
+        if (!source) return;
+        const focused = document.activeElement === sourceToggle;
+        setPlayerRecognition(source, sourceToggle.checked);
+        renderSources();
+        if (focused) $$("[data-player-enabled]").find(control => control.dataset.playerEnabled === source.id)?.focus({ preventScroll: true });
+        markSaved();
+        return;
+      }
+
       if (event.target === $("#playerRecognitionToggle")) {
         if (playerDrawerMode === "add") {
           newPlayerEnabled = event.target.checked;
           return;
         }
         const source = sourceCatalog.find(item => item.id === activePlayerSourceId);
-        if (source) {
-          source.enabled = event.target.checked;
-          if (source.custom) {
-            bridge.post({ type: "update", key: `customPlayerEnabled:${source.adapter}`, value: source.enabled });
-          } else {
-            state[source.settingKey] = source.enabled;
-            bridge.post({ type: "update", key: source.settingKey, value: source.enabled });
-          }
-        }
+        if (source) setPlayerRecognition(source, event.target.checked);
         renderSources(); renderPlayerSettings(); markSaved(); return;
       }
 
@@ -2998,9 +3042,24 @@
     $(".nav").addEventListener("scroll", refreshNavigationTooltip, { passive: true });
     window.addEventListener("resize", refreshNavigationTooltip);
 
-    $("#sidebarToggle").addEventListener("click", () => {
-      const collapsed = $("#appShell").classList.toggle("sidebar-collapsed");
-      $("#sidebarToggle").setAttribute("aria-label", collapsed ? window.taskbarLyricsI18n.t("UI_ExpandSidebar") : window.taskbarLyricsI18n.t("UI_CollapseSidebar"));
+    const sidebarToggle = $("#sidebarToggle");
+    const sidebarShell = $("#appShell");
+    const compactSidebar = window.matchMedia?.("(max-width: 720px)");
+    let collapseDesktopSidebar = false;
+    function setSidebarCollapsed(collapsed) {
+      sidebarShell.classList.toggle("sidebar-collapsed", collapsed);
+      sidebarToggle.setAttribute("aria-label", window.taskbarLyricsI18n.t(collapsed ? "UI_ExpandSidebar" : "UI_CollapseSidebar"));
+      sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+    }
+    compactSidebar?.addEventListener?.("change", event => setSidebarCollapsed(event.matches || collapseDesktopSidebar));
+    setSidebarCollapsed(Boolean(compactSidebar?.matches));
+    sidebarToggle.addEventListener("click", () => {
+      const collapsed = !sidebarShell.classList.contains("sidebar-collapsed");
+      if (!compactSidebar?.matches) collapseDesktopSidebar = collapsed;
+      setSidebarCollapsed(collapsed);
+    });
+    $(".nav").addEventListener("click", event => {
+      if (compactSidebar?.matches && event.target.closest("[data-nav]")) setSidebarCollapsed(true);
     });
     $$("dialog").forEach(d => d.addEventListener("cancel", event => {
       if (event.target !== d) return;

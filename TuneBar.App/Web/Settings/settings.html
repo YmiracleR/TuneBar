@@ -21,12 +21,15 @@
 
   <div id="appShell" class="app-shell">
     <aside class="sidebar" aria-label="{{UI_SettingsNavigation}}">
-      <div class="brand" data-caption-drag>
-        <div class="brand-mark" aria-hidden="true"><img src="tunebar-icon.png" alt="" draggable="false"></div>
-        <div class="brand-copy"><strong>TuneBar</strong><small>{{UI_DesktopLyrics}}</small></div>
+      <div class="sidebar-header" data-caption-drag>
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"><img src="tunebar-icon.png" alt="" draggable="false"></div>
+          <div class="brand-copy"><strong>TuneBar</strong><small>{{UI_DesktopLyrics}}</small></div>
+        </div>
+        <button id="sidebarToggle" class="icon-button" type="button" aria-label="{{UI_CollapseSidebar}}" aria-controls="settingsNav" aria-expanded="true"><svg id="collapseIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14m7-10-3 3 3 3"/></svg></button>
       </div>
 
-      <nav class="nav">
+      <nav id="settingsNav" class="nav">
         <button class="nav-item active" aria-current="page" data-nav="sources" data-tooltip="{{UI_Sources}}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M10 7h8M10 12h8M10 17h5"/></svg><span>{{UI_Sources}}</span></button>
         <button class="nav-item" data-nav="lyrics" data-tooltip="{{UI_Lyrics}}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h12"/></svg><span>{{UI_Lyrics}}</span></button>
         <button class="nav-item" data-nav="displayArea" data-tooltip="{{UI_DisplayAppearance}}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>{{UI_DisplayAppearance}}</span></button>
@@ -35,8 +38,7 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button id="restoreButton" class="btn secondary sidebar-footer-action" type="button" data-tooltip="{{UI_RestoreDefaults}}" aria-label="{{UI_RestoreDefaults}}"><svg class="sidebar-footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2"/><path d="M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2"/><path d="M20 19v-4h-4"/></svg><span class="sidebar-footer-label">{{UI_RestoreDefaults}}</span></button>
-        <button id="sidebarToggle" class="icon-button" type="button" aria-label="{{UI_CollapseSidebar}}"><svg id="collapseIcon" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <button id="restoreButton" class="btn ghost sidebar-footer-action" type="button" data-tooltip="{{UI_RestoreDefaults}}" aria-label="{{UI_RestoreDefaults}}"><svg class="sidebar-footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2"/><path d="M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2"/><path d="M20 19v-4h-4"/></svg><span class="sidebar-footer-label">{{UI_RestoreDefaults}}</span></button>
       </div>
     </aside>
 
@@ -66,32 +68,37 @@
 
         <section class="page" data-page="lyrics" aria-labelledby="lyricsHeading">
           <div class="page-inner">
-            <section class="panel playback-display-panel">
-              <div class="panel-head">
-                <div><h2 id="lyricsHeading" tabindex="-1">{{UI_PlaybackDisplayHeading}}</h2><p>{{UI_PlaybackDisplayDescription}}</p></div>
-                <span id="lyricSearchStatusBadge" class="lyric-search-badge is-active"><span class="lyric-search-dot" aria-hidden="true"></span><span data-lyric-search-label>{{UI_LyricSearchActive}}</span></span>
-              </div>
-              <div id="playbackPrimaryModes" class="primary-mode-strip" role="radiogroup" aria-label="{{UI_PlaybackDisplayHeading}}">
-                <button type="button" class="primary-mode-card" role="radio" data-primary-mode="Lyrics" aria-checked="true">
-                  <span class="primary-mode-top"><span class="primary-mode-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>{{UI_Lyrics}}</span></span><span class="primary-mode-radio" aria-hidden="true"></span></span>
-                  <span class="primary-mode-desc">{{UI_PrimaryModeLyricsDesc}}</span>
-                </button>
-                <button type="button" class="primary-mode-card" role="radio" data-primary-mode="Spectrum" aria-checked="false" tabindex="-1" hidden>
-                  <span class="primary-mode-top"><span class="primary-mode-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-4M8 18V6M12 20V4M16 17V7M20 14v-4"/></svg><span>{{UI_Spectrum}}</span></span><span class="primary-mode-radio" aria-hidden="true"></span></span>
-                  <span class="primary-mode-desc">{{UI_PrimaryModeSpectrumDesc}}</span>
-                </button>
-                <button type="button" class="primary-mode-card" role="radio" data-primary-mode="Text" aria-checked="false" tabindex="-1">
-                  <span class="primary-mode-top"><span class="primary-mode-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h14"/></svg><span>{{UI_FallbackText}}</span></span><span class="primary-mode-radio" aria-hidden="true"></span></span>
-                  <span class="primary-mode-desc">{{UI_PrimaryModeTextDesc}}</span>
-                </button>
-              </div>
-              <div id="playbackModeStage" class="playback-mode-stage">
+            <div class="playback-display-panel">
+              <section class="panel" aria-labelledby="lyricsHeading">
+                <div class="panel-head">
+                  <div><h2 id="lyricsHeading" tabindex="-1">{{UI_PlaybackDisplayHeading}}</h2><p>{{UI_PlaybackDisplayDescription}}</p></div>
+                  <span id="lyricSearchStatusBadge" class="lyric-search-badge is-active"><span class="lyric-search-dot" aria-hidden="true"></span><span data-lyric-search-label>{{UI_LyricSearchActive}}</span></span>
+                </div>
+                <div id="playbackPrimaryModes" class="primary-mode-strip" role="radiogroup" aria-label="{{UI_PlaybackDisplayHeading}}">
+                  <button type="button" class="primary-mode-card" role="radio" data-primary-mode="Lyrics" aria-checked="true">
+                    <svg class="primary-mode-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                    <span class="primary-mode-copy"><span class="primary-mode-title">{{UI_Lyrics}}</span><span class="primary-mode-desc">{{UI_PrimaryModeLyricsDesc}}</span></span>
+                    <span class="primary-mode-radio" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" class="primary-mode-card" role="radio" data-primary-mode="Spectrum" aria-checked="false" tabindex="-1" hidden>
+                    <svg class="primary-mode-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-4M8 18V6M12 20V4M16 17V7M20 14v-4"/></svg>
+                    <span class="primary-mode-copy"><span class="primary-mode-title">{{UI_Spectrum}}</span><span class="primary-mode-desc">{{UI_PrimaryModeSpectrumDesc}}</span></span>
+                    <span class="primary-mode-radio" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" class="primary-mode-card" role="radio" data-primary-mode="Text" aria-checked="false" tabindex="-1">
+                    <svg class="primary-mode-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h14"/></svg>
+                    <span class="primary-mode-copy"><span class="primary-mode-title">{{UI_FallbackText}}</span><span class="primary-mode-desc">{{UI_PrimaryModeTextDesc}}</span></span>
+                    <span class="primary-mode-radio" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </section>
+              <div id="playbackModeStage" class="panel playback-mode-stage">
                 <div class="playback-mode-body" data-primary-panel="Lyrics">
-                  <div class="playback-subhead"><strong>{{UI_FallbackSectionHeading}}</strong><span>{{UI_FallbackSectionDescription}}</span></div>
+                  <div class="playback-subhead"><h2>{{UI_FallbackSectionHeading}}</h2><span>{{UI_FallbackSectionDescription}}</span></div>
                   <div id="lyricsFallbackRules" class="fallback-rules"></div>
                 </div>
                 <div class="playback-mode-body" data-primary-panel="Spectrum" hidden>
-                  <div class="playback-subhead"><strong>{{UI_SpectrumModeSectionHeading}}</strong><span>{{UI_SpectrumModeSectionDescription}}</span></div>
+                  <div class="playback-subhead"><h2>{{UI_SpectrumModeSectionHeading}}</h2><span>{{UI_SpectrumModeSectionDescription}}</span></div>
                   <article id="playbackSpectrumPreview" class="fallback-rule">
                     <div class="fallback-summary is-preview-only">
                       <strong>{{UI_AudioSpectrumLabel}}</strong>
@@ -100,11 +107,11 @@
                   </article>
                 </div>
                 <div class="playback-mode-body" data-primary-panel="Text" hidden>
-                  <div class="playback-subhead"><strong>{{UI_TextModeSectionHeading}}</strong><span>{{UI_TextModeSectionDescription}}</span></div>
+                  <div class="playback-subhead"><h2>{{UI_TextModeSectionHeading}}</h2><span>{{UI_TextModeSectionDescription}}</span></div>
                   <div id="playbackTextRule" class="fallback-rules"></div>
                 </div>
               </div>
-            </section>
+            </div>
             <div class="playback-linked-grid">
               <section class="panel playback-linked-panel">
                 <div class="panel-head compact">
@@ -139,7 +146,7 @@
         <section class="page" data-page="displayArea" aria-labelledby="displayAreaHeading">
   <div class="page-inner">
     <div class="live-note"><div class="live-note-copy"><strong>{{UI_SettingsApplyImmediately}}</strong><small>{{UI_CheckTheLyricWindowToSeeChangesAsYou}}</small></div><button id="showLyricsWindowButton" class="btn ghost" type="button" data-show-lyrics-window="">{{UI_ShowLyricWindow}}</button></div>
-    <section class="panel display-presentation">
+    <section class="display-presentation" aria-labelledby="displayAreaHeading">
       <div class="panel-head"><div><h2 id="displayAreaHeading" tabindex="-1">{{UI_DisplayMode}}</h2><p>{{UI_ChooseWhereLyricsAppearAndAdjustTheSizeInteraction}}</p></div><div class="display-mode-actions"><span hidden>{{UI_EachModeKeepsItsOwnSettings}}</span>
         <!-- Lucide rotate-ccw (ISC), bundled in Assets/Icons/Lucide. -->
         <button class="btn ghost small display-mode-reset" type="button" data-reset-window-mode="embedded" data-presentation-mode="embedded" aria-label="{{UI_RestoreModeDefaultsTaskbarEmbedded}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>{{UI_RestoreModeDefaults}}</span></button>
@@ -186,8 +193,8 @@
 <div class="window-mode-setting-row panel-trigger-row child" data-depends="enableControlPanel" data-embedded-only="">
                         <span id="panelTriggerAreaLabel" class="panel-trigger-label">{{UI_ActivationArea}}</span>
                         <div class="panel-trigger-areas" role="group" aria-labelledby="panelTriggerAreaLabel">
-                          <label class="panel-trigger-chip"><input type="checkbox" data-setting="controlPanelTriggerCover"><span>{{UI_CoverArt}}</span></label>
-                          <label class="panel-trigger-chip"><input type="checkbox" data-setting="controlPanelTriggerLyrics"><span>{{UI_Lyrics}}</span></label>
+                          <label class="panel-trigger-chip"><input class="sr-only" type="checkbox" data-setting="controlPanelTriggerCover"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8 3 3 6-6"/></svg><span>{{UI_CoverArt}}</span></label>
+                          <label class="panel-trigger-chip"><input class="sr-only" type="checkbox" data-setting="controlPanelTriggerLyrics"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8 3 3 6-6"/></svg><span>{{UI_Lyrics}}</span></label>
                         </div>
                       </div>
                       </div>
@@ -318,7 +325,14 @@
             <section class="panel">
               <div class="panel-head"><div><h2>{{UI_AppInterface}}</h2><p>{{UI_SetAConsistentThemeForAppTools}}</p></div></div>
               <div class="settings">
-                <div class="setting-row"><div class="setting-label"><strong>{{UI_InterfaceTheme}}</strong><small>{{UI_ApplyOneThemeToSettingsTheSMTCMonitorSpectrum}}</small></div><div class="theme-segmented" data-setting="toolWindowTheme" role="radiogroup" aria-label="{{UI_InterfaceTheme}}"><button type="button" role="radio" data-theme-value="System" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>{{UI_FollowSystem}}</span></button><button type="button" role="radio" data-theme-value="Light" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><span>{{UI_Light}}</span></button><button type="button" role="radio" data-theme-value="Dark" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg><span>{{UI_Dark}}</span></button></div></div>
+                <div class="setting-row theme-setting">
+                  <div class="setting-label"><strong id="interfaceThemeLabel">{{UI_InterfaceTheme}}</strong><small>{{UI_ApplyOneThemeToSettingsTheSMTCMonitorSpectrum}}</small></div>
+                  <div class="theme-cards" data-setting="toolWindowTheme" role="radiogroup" aria-labelledby="interfaceThemeLabel">
+                    <button type="button" role="radio" data-theme-value="System" aria-checked="false"><span class="theme-thumbnail" aria-hidden="true"><span class="theme-thumbnail-window"></span></span><span class="theme-card-label">{{UI_FollowSystem}}</span></button>
+                    <button type="button" role="radio" data-theme-value="Light" aria-checked="false"><span class="theme-thumbnail" aria-hidden="true"><span class="theme-thumbnail-window"></span></span><span class="theme-card-label">{{UI_Light}}</span></button>
+                    <button type="button" role="radio" data-theme-value="Dark" aria-checked="false"><span class="theme-thumbnail" aria-hidden="true"><span class="theme-thumbnail-window"></span></span><span class="theme-card-label">{{UI_Dark}}</span></button>
+                  </div>
+                </div>
                 <div class="setting-row" id="uiLanguageRow" hidden><div class="setting-label"><strong>{{UI_InterfaceLanguage}}</strong></div><button class="control select-trigger compact-select" type="button" data-setting="uiLanguage" aria-label="{{UI_InterfaceLanguage}}" aria-haspopup="listbox" aria-expanded="false"><span class="select-trigger-value"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
               </div>
             </section>
@@ -343,11 +357,11 @@
                 <button id="repositoryButton" class="btn outline about-repo-button" type="button"><span>{{UI_GitHubRepository}}</span><svg class="about-external-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M21 3l-10 10M10 3H4a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6"/></svg></button>
               </div>
             </section>
-            <section class="panel about-meta-panel">
+            <section class="about-meta-panel">
               <div class="panel-head"><div><h2>{{UI_OpenSourceTechnology}}</h2><p>{{UI_SourceCodeLicenseAndKeyTechnologies}}</p></div></div>
               <dl class="about-meta-grid">
-                <div class="about-meta-item"><dt>{{UI_OpenSourceLicense}}</dt><dd>MIT License</dd></div>
-                <div class="about-meta-item"><dt>{{UI_UITechnology}}</dt><dd>{{UI_TuneBarRenderTech}}</dd></div>
+                <div class="panel about-meta-item"><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 4.8 3 8 8 10 5-2 8-5.2 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>{{UI_OpenSourceLicense}}</dt><dd>MIT License</dd></div>
+                <div class="panel about-meta-item"><dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-10 3-2 2 2 2m2-4 2 2-2 2"/></svg>{{UI_UITechnology}}</dt><dd>{{UI_TuneBarRenderTech}}</dd></div>
               </dl>
             </section>
           </div>

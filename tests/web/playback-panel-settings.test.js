@@ -76,16 +76,40 @@ describe("settings page navigation", () => {
       expect(pages.querySelectorAll(":scope > .page.active")).toHaveLength(1);
     }
   }));
+
+  it("keeps the theme card selection and keyboard focus in sync with the saved theme", () => openSettings(({ window, messages, settings, loadSavedSettings }) => {
+    const { document } = window;
+    document.querySelector('[data-nav="general"]').click();
+    const cards = [...document.querySelectorAll("[data-theme-value]")];
+    const selectedThemes = () => cards.filter(card => card.getAttribute("aria-checked") === "true").map(card => card.dataset.themeValue);
+    settings.toolWindowTheme = "Light";
+    loadSavedSettings();
+    expect(selectedThemes()).toEqual(["Light"]);
+
+    const light = cards.find(card => card.dataset.themeValue === "Light");
+    const dark = cards.find(card => card.dataset.themeValue === "Dark");
+    light.focus();
+    light.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(selectedThemes()).toEqual(["Dark"]);
+    expect(document.activeElement).toBe(dark);
+    expect(dark.tabIndex).toBe(0);
+    expect(light.tabIndex).toBe(-1);
+    expect(messages.at(-1).payload).toEqual({ key: "toolWindowTheme", value: "Dark" });
+  }));
 });
 
 describe("playback panel settings in the current settings page", () => {
   it("edits and reloads three distinct quick playback sources", () => openSettings(({ window, messages, settings, loadSavedSettings }) => {
-    const slots = () => [...window.document.querySelectorAll("[data-quick-player-slot]")];
-    const values = () => slots().map(select => select.value);
-    const change = (slot, value) => {
-      const select = slots()[slot];
-      select.value = value;
-      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    const { document } = window;
+    document.querySelector('[data-nav="sources"]').click();
+    const slots = () => [...document.querySelectorAll("[data-quick-player-slot]")];
+    const values = () => slots().map(trigger => trigger.value);
+    const listbox = document.querySelector("#selectListbox");
+    const choose = (slot, label) => {
+      slots()[slot].click();
+      const option = [...listbox.querySelectorAll('[role="option"]')].find(item => item.textContent.trim() === label);
+      expect(option).toBeDefined();
+      option.click();
     };
     expect(values()).toEqual(["QQMusic", "Netease", "Kugou"]);
     const cards = () => [...window.document.querySelectorAll("[data-player-card]")].map(card => card.dataset.playerCard);
@@ -93,14 +117,39 @@ describe("playback panel settings in the current settings page", () => {
     settings.customPlayerSources = [{ sourceAppUserModelId: "Spotify.exe", displayName: "Spotify", enabled: true }];
     loadSavedSettings();
     expect(cards()).toContain("custom-Spotify.exe");
-    change(2, "Spotify.exe");
-    change(0, "Netease");
+    choose(2, "Spotify");
+    choose(0, window.taskbarLyricsI18n.t("UI_NetEaseCloudMusic"));
     const expected = ["Netease", "QQMusic", "Spotify.exe"];
     expect(values()).toEqual(expected);
     expect(messages.at(-1).payload).toEqual({ key: "quickPlayerSources", value: expected });
     settings.quickPlayerSources = expected;
     loadSavedSettings();
     expect(values()).toEqual(expected);
+    expect(document.activeElement).toBe(slots()[0]);
+  }));
+
+  it("operates the quick source listbox from the keyboard and returns focus to the trigger", () => openSettings(({ window, messages }) => {
+    const { document } = window;
+    document.querySelector('[data-nav="sources"]').click();
+    const trigger = () => document.querySelector('[data-quick-player-slot="0"]');
+    const listbox = document.querySelector("#selectListbox");
+    const press = (element, key) => element.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
+    trigger().focus();
+    press(trigger(), "ArrowDown");
+    expect(document.activeElement).toBe(listbox);
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    expect(listbox.querySelector('[aria-selected="true"]').textContent.trim()).toBe(window.taskbarLyricsI18n.t("UI_QQMusic"));
+    const before = messages.length;
+    press(listbox, "Escape");
+    expect(messages).toHaveLength(before);
+    expect(document.activeElement).toBe(trigger());
+    press(trigger(), "ArrowDown");
+    press(listbox, "ArrowDown");
+    press(listbox, "Enter");
+    expect(trigger().value).toBe("Netease");
+    expect(document.activeElement).toBe(trigger());
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(messages.at(-1).payload).toEqual({ key: "quickPlayerSources", value: ["Netease", "QQMusic", "Kugou"] });
   }));
 
   it("shows Douyin as a built-in source with its installed icon and recognition setting", () => openSettings(({ window, settings, messages, loadSavedSettings }) => {
@@ -112,7 +161,12 @@ describe("playback panel settings in the current settings page", () => {
     const card = document.querySelector('[data-player-card="douyin"]');
     expect(card.classList.contains("enabled")).toBe(true);
     expect(card.querySelector("img").getAttribute("src")).toBe(logo);
-    expect(document.querySelector('[data-quick-player-slot] option[value="Douyin"]')).not.toBeNull();
+    document.querySelector('[data-nav="sources"]').click();
+    const trigger = document.querySelector("[data-quick-player-slot]");
+    trigger.click();
+    const listbox = document.querySelector("#selectListbox");
+    expect([...listbox.querySelectorAll('[role="option"]')].some(option => option.textContent.includes(window.taskbarLyricsI18n.t("UI_Douyin")))).toBe(true);
+    trigger.click();
 
     document.querySelector("#playerSettingsDialog").showModal = function () { this.setAttribute("open", ""); };
     card.querySelector("[data-player-settings]").click();
@@ -121,6 +175,30 @@ describe("playback panel settings in the current settings page", () => {
     toggle.checked = false;
     toggle.dispatchEvent(new window.Event("change", { bubbles: true }));
     expect(messages.at(-1).payload).toEqual({ key: "enableDouyin", value: false });
+  }));
+
+  it("updates recognition from a card, reranks enabled sources and marks disabled quick slots", () => openSettings(({ window, settings, messages, loadSavedSettings }) => {
+    const { document } = window;
+    settings.customPlayerSources = [{ sourceAppUserModelId: "Local.Player", displayName: "Local player", enabled: false }];
+    loadSavedSettings();
+    document.querySelector('[data-nav="sources"]').click();
+    const toggle = id => document.querySelector(`[data-player-enabled="${id}"]`);
+    const priority = id => document.querySelector(`[data-player-card="${id}"] .source-priority`)?.textContent;
+    expect(priority("qqmusic")).toBe("#1");
+    expect(priority("netease")).toBe("#2");
+
+    toggle("qqmusic").focus();
+    toggle("qqmusic").click();
+    expect(messages.at(-1).payload).toEqual({ key: "enableQQMusic", value: false });
+    expect(priority("qqmusic")).toBeUndefined();
+    expect(priority("netease")).toBe("#1");
+    expect(document.activeElement).toBe(toggle("qqmusic"));
+    const slot = document.querySelector('[data-quick-player-slot="0"]').closest(".quick-player-slot");
+    expect(slot.querySelector("[data-quick-player-slot]").value).toBe("QQMusic");
+    expect(slot.querySelector(".quick-player-disabled")).not.toBeNull();
+
+    toggle("custom-Local.Player").click();
+    expect(messages.at(-1).payload).toEqual({ key: "customPlayerEnabled:Local.Player", value: true });
   }));
 
   it("sends on and off changes and keeps the trigger choices when re-enabled", () => openSettings(({ control, clickSetting }) => {

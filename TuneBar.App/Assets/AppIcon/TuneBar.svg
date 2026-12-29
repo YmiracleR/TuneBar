@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Pure Sky-Blue -> Cobalt -> Royal Indigo Gradient (Zero Green) -->
+    <linearGradient id="bgGrad" x1="88%" y1="8%" x2="14%" y2="94%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="46%" stop-color="#3B82F6"/>
+      <stop offset="82%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#5B3CF5"/>
+    </linearGradient>
+
+    <radialGradient id="topGlow" cx="72%" cy="14%" r="62%">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#60A5FA" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="bottomIndigo" cx="18%" cy="88%" r="58%">
+      <stop offset="0%" stop-color="#6D28D9" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="rimGrad" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/>
+      <stop offset="35%" stop-color="#BAE6FD" stop-opacity="0.28"/>
+      <stop offset="70%" stop-color="#818CF8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#C4B5FD" stop-opacity="0.38"/>
+    </linearGradient>
+
+    <linearGradient id="topSheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="frostedWhite" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="60%" stop-color="#EFF6FF" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.80"/>
+    </linearGradient>
+
+    <linearGradient id="progressFill" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+
+    <filter id="elemShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#1E1B4B" flood-opacity="0.26"/>
+    </filter>
+
+    <filter id="barGlow" x="-20%" y="-80%" width="140%" height="260%">
+      <feDropShadow dx="0" dy="0" stdDeviation="11" flood-color="#BAE6FD" flood-opacity="0.85"/>
+    </filter>
+
+    <clipPath id="squircleClip">
+      <rect x="24" y="24" width="464" height="464" rx="112" ry="112"/>
+    </clipPath>
+  </defs>
+
+  <!-- Base Squircle -->
+  <g clip-path="url(#squircleClip)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#bgGrad)"/>
+    <rect x="24" y="24" width="464" height="464" fill="url(#topGlow)"/>
+    <rect x="24" y="24" width="464" height="464" fill="url(#bottomIndigo)"/>
+    <ellipse cx="256" cy="48" rx="220" ry="96" fill="url(#topSheen)"/>
+  </g>
+
+  <rect x="26" y="26" width="460" height="460" rx="110" ry="110" fill="none" stroke="url(#rimGrad)" stroke-width="4"/>
+
+  <!-- Upper-Center Waveform + Lyrics Symbol -->
+  <g filter="url(#elemShadow)">
+    <rect x="108" y="186" width="26" height="76" rx="13" fill="url(#frostedWhite)" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.5"/>
+    <rect x="150" y="138" width="26" height="172" rx="13" fill="url(#frostedWhite)" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.5"/>
+    <rect x="192" y="162" width="26" height="124" rx="13" fill="url(#frostedWhite)" stroke="#FFFFFF" stroke-opacity="0.60" stroke-width="1.5"/>
+    <rect x="234" y="188" width="26" height="72" rx="13" fill="url(#frostedWhite)" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.5"/>
+
+    <rect x="288" y="184" width="118" height="30" rx="15" fill="url(#frostedWhite)" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="1.5"/>
+    <rect x="288" y="234" width="80" height="30" rx="15" fill="url(#frostedWhite)" fill-opacity="0.82" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="1.5"/>
+  </g>
+
+  <!-- Signature Glowing Bottom Progress Pill from Icon A -->
+  <rect x="116" y="368" width="280" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.24" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5"/>
+  <rect x="116" y="368" width="182" height="22" rx="11" fill="url(#progressFill)" filter="url(#barGlow)"/>
+</svg>
